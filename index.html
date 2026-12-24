@@ -36,7 +36,9 @@ button:focus-visible { outline: 3px solid #fbbf24; border-radius: 16px; }
 #yards .main b { font-size: 38px; }
 #playing { border-top: 1px solid #889; padding-top: 10px; color: #fde047; }
 #playing b { font-size: 34px; }
-#slope, #wind { color: #fff; margin-top: 6px; }
+#slope, #wind, #club { color: #fff; margin-top: 6px; }
+#club { font-size: 16px; font-weight: bold; }
+#club:empty { display: none; }
 #arrow { display: inline-block; font-size: 24px; font-weight: bold; }
 #arrow[hidden] { display: none; }
 /* Kept clear of the Google logo and terms along the bottom edge. */
@@ -75,6 +77,11 @@ tr.sub td { font-weight: bold; background: #eef4ec; padding: 9px 2px; }
 td small { display: block; font-size: 11px; }
 #account { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
 #account p { margin: 0; }
+#clubs { list-style: none; padding: 0; margin: 0; }
+#clubs li { display: flex; align-items: center; gap: 10px; border-bottom: 1px solid #d4dbd2; padding: 6px 0; }
+#clubs span { flex: 1; }
+.page #clubForm { flex-wrap: wrap; justify-content: flex-start; gap: 10px; margin-top: 12px; }
+#carry { font: inherit; min-height: 44px; width: 5em; padding: 0 8px; border: 1px solid #5b6b58; border-radius: 10px; }
 details { border-bottom: 1px solid #d4dbd2; padding: 10px 0; }
 summary { cursor: pointer; }
 #credit a { color: inherit; }
@@ -104,6 +111,7 @@ summary { cursor: pointer; }
   <div class="main"><b id="middle">–</b>Middle</div>
   <div><b id="front">–</b>Front</div>
   <div id="playing" hidden><b id="plays"></b>Playing
+    <p id="club"></p>
     <p id="slope"></p>
     <p id="wind"><span id="arrow" aria-hidden="true">↑</span> <span id="mph"></span></p></div>
 </section>
@@ -144,6 +152,12 @@ summary { cursor: pointer; }
 <main id="profile" class="page" hidden>
   <h1 id="name"></h1>
   <section class="box" id="account"><p id="who"></p><button id="sign"></button></section>
+  <section class="box"><h2>My clubs</h2>
+    <p>Carry is how far the ball flies before it lands.</p>
+    <ul id="clubs"></ul>
+    <form id="clubForm"><label>Club <select id="clubName"></select></label>
+      <label>Carry <input id="carry" type="number" inputmode="numeric" min="1" max="400" required> yards</label><button>Save club</button></form>
+  </section>
   <section class="box"><h2>Past rounds</h2><div id="past"></div></section>
 </main>
 <nav aria-label="Main">
@@ -155,7 +169,7 @@ summary { cursor: pointer; }
 <script type="module">
 import * as online from "./online.js";
 import { total, toParText } from "./score.js";
-import { toXY, fromXY, yards, greenYards, middleOf, nearestHole, yardsToLine, bearing, halfway, heightAt, playsLike } from "./geo.js";
+import { toXY, fromXY, yards, greenYards, middleOf, nearestHole, yardsToLine, bearing, halfway, heightAt, playsLike, suggestClub } from "./geo.js";
 const esc = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt()};`);
 const first = name => name.split(" ")[0];
 const $ = id => document.getElementById(id);
@@ -266,7 +280,9 @@ function draw() {
   const fresh = weather && Date.now() - weather.time < 3600e3;
   const climb = (heightAt(end, heights) - heightAt(from, heights)) * 1.09361, rise = climb || 0; // off the survey: no slope
   $("playing").hidden = d.onGreen;
-  $("plays").textContent = Math.round(playsLike(d.middle, rise, bearing(from, end), fresh ? weather : null));
+  const plays = Math.round(playsLike(d.middle, rise, bearing(from, end), fresh ? weather : null));
+  $("plays").textContent = plays;
+  $("club").textContent = suggestClub(plays, online.clubs()) ?? "";
   $("slope").textContent = Number.isNaN(climb) ? "Slope not known" : Math.abs(rise * 3) < 0.5 ? "Level" : `${Math.round(Math.abs(rise * 3))} ft ${rise > 0 ? "up" : "down"}`;
   $("arrow").hidden = !fresh;
   $("mph").textContent = fresh ? Math.round(weather.mph) + " mph" : "Wind not known";
@@ -335,6 +351,7 @@ function refresh() {
   draw();
   drawRound();
   drawPast();
+  drawClubs();
   if (!join || !online.ready) return; // the rest is for opening a friend's link
   const code = join;
   if (live) {
@@ -412,6 +429,22 @@ function drawPast() {
     <summary><b>${new Date(r.date).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}</b>, ${r.tees} tees${r.waiting ? ", only on this phone" : ""}<br>${summary(total(cards[r.tees], r.scores))}${r.others.length ? `<br>With ${r.others.map(q => esc(first(q.name))).join(", ")}` : ""}</summary>
     <div class="scroll"><table>${r.others.length ? groupTable([r, ...r.others]) : table(cards[r.tees], r.scores)}</table></div><button data-remove="${r.id}">Delete this round</button></details>`).join("") || "<p>No rounds yet. Finish a round and it will show here.</p>";
 }
+function drawClubs() {
+  $("clubs").innerHTML = online.clubs().map(([name, carry]) => `<li><span><b>${esc(name)}</b>: ${carry} yards</span>
+    <button data-club="${esc(name)}" aria-label="Remove ${esc(name)}">Remove</button></li>`).join("") || "<li>No clubs yet. Add your first one below.</li>";
+}
+const CLUBS = ["Driver", "3 wood", "5 wood", "7 wood", "2 hybrid", "3 hybrid", "4 hybrid", "5 hybrid", "6 hybrid", "2 iron", "3 iron", "4 iron",
+  "5 iron", "6 iron", "7 iron", "8 iron", "9 iron", "Pitching wedge", "Gap wedge", "Sand wedge", "Lob wedge"];
+$("clubName").innerHTML = CLUBS.map(c => `<option>${c}</option>`).join("");
+// Saving a club you already have changes its carry.
+$("clubForm").onsubmit = e => {
+  e.preventDefault();
+  online.setClub($("clubName").value, Number($("carry").value));
+  $("carry").value = "";
+  $("clubName").selectedIndex = Math.min($("clubName").selectedIndex + 1, CLUBS.length - 1); // ready for the next one
+  refresh();
+};
+$("clubs").onclick = e => { const name = e.target.dataset.club; if (name) { online.setClub(name, null); refresh(); } };
 $("play").onclick = () => go("course");
 async function signIn() {
   const { error } = await online.signIn();

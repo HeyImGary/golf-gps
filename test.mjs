@@ -1,7 +1,7 @@
 // Run: node test.mjs
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { greenYards, middleOf, nearestHole, bearing, halfway, heightAt, playsLike, yards } from "./geo.js";
+import { greenYards, middleOf, nearestHole, bearing, halfway, heightAt, playsLike, suggestClub, yards } from "./geo.js";
 const near = (a, b, tol) => assert.ok(Math.abs(a - b) < tol, `${a} is not close to ${b}`);
 import { total, toParText } from "./score.js";
 const read = f => JSON.parse(readFileSync(new URL(f, import.meta.url)));
@@ -22,6 +22,11 @@ near(playsLike(150, 0, 0, { mph: 10, from: 0, temp: 15 }), 165, 0.01);
 near(playsLike(150, 0, 0, { mph: 10, from: 180, temp: 15 }), 142.5, 0.01);
 near(playsLike(150, 0, 0, { mph: 10, from: 270, temp: 15 }), 150, 0.01);
 near(playsLike(150, 0, 0, { mph: 0, from: 0, temp: 5 }), 153, 0.01);
+
+const bag = [["Driver", 220], ["7 iron", 150], ["8 iron", 140], ["Sand wedge", 80]];
+assert.deepEqual([231, 230, 151, 145, 144, 70, 69].map(n => suggestClub(n, bag)),
+  [null, "Driver", "7 iron", "7 iron", "8 iron", "Sand wedge", null]); // a tie goes to the longer club
+assert.equal(suggestClub(100, []), null);
 
 assert.equal(playsLike(150, 8, 0, null), 158);
 const hill = { s: 0, n: 1, w: 0, e: 1, metres: [[10, 20], [30, 40]] };

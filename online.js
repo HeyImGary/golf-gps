@@ -10,6 +10,8 @@ const write = (name, value) => localStorage.setItem(name, JSON.stringify(value))
 //   rounds  finished rounds played alone, waiting to be sent
 //   edits   scores in a shared round waiting to be sent: { "card id:hole": { strokes, at } }
 //   cards   a copy of every card you can see online: yours, and those of people you've played with
+//   clubs   a copy of your clubs online: { "club name": carry in yards }
+//   clubEdits  changes to your clubs waiting to be sent, null for one taken out
 //   me      your user id, so a shared round still shows when there's no signal to check your login
 export let user = null, ready = false;
 let changed = () => {}, channel, watching;
@@ -40,6 +42,10 @@ export function pastRounds() {
     ...waiting().filter(r => !ids.has(r.id)).map(r => ({ ...r, others: [], waiting: true }))].sort((a, b) => b.date - a.date);
 }
 
+const bag = (saved, edits) => Object.fromEntries(Object.entries({ ...saved, ...edits }).filter(([, carry]) => carry));
+// Longest first: [["Driver", 230], …]
+export const clubs = () => Object.entries(bag(read("clubs", {}), read("clubEdits", {}))).sort((a, b) => b[1] - a[1]);
+
 const check = ({ data, error }) => { if (error) throw error; return data; };
 async function send() {
   if (!client) return;
@@ -62,6 +68,12 @@ async function send() {
     const edits = read("edits", {});
     if (edits[key]?.at === edit.at) { delete edits[key]; write("edits", edits); } // unless it was changed again meanwhile
   }
+  const edits = read("clubEdits", {});
+  let saved = check(await client.from("bags").select("clubs").maybeSingle())?.clubs ?? {};
+  if (Object.keys(edits).length) check(await client.from("bags").upsert({ user_id: me, clubs: saved = bag(saved, edits) }));
+  if (user?.id !== me) return;
+  write("clubs", saved);
+  write("clubEdits", Object.fromEntries(Object.entries(read("clubEdits", {})).filter(([name, carry]) => edits[name] !== carry))); // keep any made meanwhile
   // shortcut: the server gives 1,000 cards at most, load in pages if anyone ever gets near that
   const rows = check(await client.from("rounds").select("id, user_id, name, played_at, tees, scores, entered, finished, game_id, games(code)")
     .order("played_at", { ascending: false }));
@@ -92,6 +104,10 @@ export function setScore(card, hole, strokes) {
   write("edits", { ...read("edits", {}), [`${card}:${hole}`]: { strokes, at: Date.now() } });
   sync();
 }
+export function setClub(name, carry) {
+  write("clubEdits", { ...read("clubEdits", {}), [name]: carry });
+  sync();
+}
 // These need signal, and throw if it doesn't work.
 export async function startGame(tees, scores) { check(await client.rpc("start_game", { tees, scores })); await sync(); }
 export async function joinGame(code, tees, scores) { check(await client.rpc("join_game", { code, tees, scores })); await sync(); }
@@ -112,7 +128,7 @@ export const signIn = () => client.auth.signInWithOAuth({ provider: "google", op
 export async function signOut() {
   await client.auth.signOut({ scope: "local" });
   watch();
-  for (const name of ["cards", "edits", "me"]) localStorage.removeItem(name);
+  for (const name of ["cards", "edits", "clubs", "clubEdits", "me"]) localStorage.removeItem(name);
   changed();
 }
 

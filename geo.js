@@ -69,3 +69,8 @@ export function halfway(line) {
 
 export const nearestHole = (pt, holes) =>
   holes.reduce((a, b) => yardsToLine(pt, b.line) < yardsToLine(pt, a.line) ? b : a);
+// The club whose carry is nearest, from [[name, carry], …] longest first. None if it's well out of range of them all.
+export function suggestClub(yards, clubs) {
+  if (!clubs.length || yards > clubs[0][1] + 10 || yards < clubs.at(-1)[1] - 10) return null;
+  return clubs.reduce((best, c) => Math.abs(c[1] - yards) < Math.abs(best[1] - yards) ? c : best)[0];
+}
