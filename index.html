@@ -319,7 +319,7 @@ function draw() {
   $("playing").hidden = d.onGreen;
   const plays = Math.round(playsLike(d.middle, rise, bearing(from, end), fresh ? weather : null));
   $("plays").textContent = plays;
-  $("club").textContent = suggestClub(plays, online.clubs()) ?? "";
+  $("club").textContent = short(suggestClub(plays, online.clubs()) ?? "");
   $("slope").textContent = Number.isNaN(climb) ? "Slope not known" : Math.abs(rise * 3) < 0.5 ? "Level" : `${Math.round(Math.abs(rise * 3))} ft ${rise > 0 ? "up" : "down"}`;
   $("arrow").hidden = !fresh;
   $("mph").textContent = fresh ? Math.round(weather.mph) + " mph" : "Wind not known";
@@ -480,13 +480,15 @@ function drawPast() {
       <span><b>${t.strokes} (${toParText(t.toPar)})</b><small>${[t.holes < 18 && `${t.holes} ${t.holes === 1 ? "hole" : "holes"}`, before.get(r) !== null && withShots(r.tees, r.scores, before.get(r))].filter(Boolean).join(" · ")}</small></span></summary>
     <div class="scroll"><table>${r.others.length ? groupTable([r, ...r.others]) : table(cards[r.tees], r.scores)}</table></div><button class="plain" data-remove="${r.id}">Delete this round</button></details>`; }).join("") || "<p class=\"soft\">No rounds yet.</p>";
 }
+// 7 iron shows as 7i, 3 wood as 3w, Pitching wedge as PW. Clubs are saved under their full names.
+const short = name => name.replace(/^(\w)\w* wedge$/, "$1W").replace(/ ([whi])(ood|ybrid|ron)$/, "$1");
 function drawClubs() {
-  $("clubs").innerHTML = online.clubs().map(([name, carry]) => `<li><span>${esc(name)}</span><b>${carry}</b>
+  $("clubs").innerHTML = online.clubs().map(([name, carry]) => `<li><span>${esc(short(name))}</span><b>${carry}</b>
     <button class="plain" data-club="${esc(name)}" aria-label="Remove ${esc(name)}">Remove</button></li>`).join("") || "<li>No clubs yet.</li>";
 }
 const CLUBS = ["Driver", "3 wood", "5 wood", "7 wood", "2 hybrid", "3 hybrid", "4 hybrid", "5 hybrid", "6 hybrid", "2 iron", "3 iron", "4 iron",
   "5 iron", "6 iron", "7 iron", "8 iron", "9 iron", "Pitching wedge", "Gap wedge", "Sand wedge", "Lob wedge"];
-$("clubName").innerHTML = CLUBS.map(c => `<option>${c}</option>`).join("");
+$("clubName").innerHTML = CLUBS.map(c => `<option value="${c}">${short(c)}</option>`).join("");
 // Saving a club you already have changes its carry.
 $("clubForm").onsubmit = e => {
   e.preventDefault();
