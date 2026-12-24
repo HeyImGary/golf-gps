@@ -102,7 +102,6 @@ h2 { font-size: 16px; }
 .page button.go, dialog button.go { background: var(--green); color: #fff; width: 100%; }
 .page button.plain, dialog button.plain { background: none; padding: 0 4px; font-weight: 500; }
 .page button:disabled, dialog button:disabled { opacity: .45; }
-select:disabled { opacity: 1; border-color: transparent; padding-left: 0; appearance: none; font-weight: 600; } /* can't change course mid-round */
 select, input { font: inherit; font-size: 16px; color: inherit; min-height: 44px; padding: 0 10px; background: #fff; border: 1px solid #8a978b; border-radius: 10px; }
 #joinCode { width: 7.5em; text-transform: uppercase; }
 #carry, #typed { width: 5em; }
@@ -125,7 +124,16 @@ ol:empty { display: none; }
 .page .open { display: flex; align-items: center; justify-content: space-between; width: 100%; background: #fff; color: inherit; border-radius: 14px; }
 .open > * { margin: 0; }
 .open span { font-weight: 400; }
-#bagTitle, #numbersTitle { outline: 0; }
+#bagTitle, #numbersTitle, #coursesTitle { outline: 0; }
+.page #where { background: none; color: inherit; padding: 0; display: flex; align-items: center; justify-content: space-between; text-align: left; }
+.page .venue { display: block; width: 100%; padding: 14px 16px; background: #fff; color: inherit; border-radius: 14px; text-align: left; }
+.page .venue:disabled { opacity: 1; cursor: default; }
+.venue[aria-pressed=true] { border-color: var(--green); box-shadow: inset 0 0 0 1px var(--green); }
+.venue > span { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.venue strong { font-size: 18px; }
+.venue .facts > span { flex: 1; }
+.venue .facts b { display: block; font-size: 24px; line-height: 1.2; }
+.venue small { font-weight: 400; }
 summary { cursor: pointer; }
 #addClub summary, #ownIndex summary { color: var(--green); font-weight: 600; padding: 10px 0; }
 #past details + details { border-top: 1px solid var(--line); }
@@ -203,12 +211,18 @@ tr.sub td { font-weight: 700; background: var(--tint); }
   <h1 id="hello">Welcome</h1>
   <section class="box">
     <h2 id="nowTitle"></h2>
-    <div class="row"><select id="where" aria-label="Course"></select><select id="tees" aria-label="Tees"></select></div>
+    <div class="row"><button id="where"><span id="whereName"></span><span class="soft" aria-hidden="true">›</span></button><select id="tees" aria-label="Tees"></select></div>
     <p id="now" class="soft"></p>
     <button id="play" class="go"></button>
     <button id="done" class="plain" data-do="finish">Finish round</button>
   </section>
   <section class="box" id="together"></section>
+</main>
+<main id="venues" class="page" hidden>
+  <button id="closeCourses" class="plain">‹ Home</button>
+  <h1 id="coursesTitle" tabindex="-1">Courses</h1>
+  <p id="coursesNote" class="soft"></p>
+  <div id="courseCards"></div>
 </main>
 <main id="profile" class="page" hidden>
   <h1 id="name"></h1>
@@ -489,12 +503,14 @@ let courseOpened = false;
 function go(tab) {
   $("home").hidden = tab !== "home";
   $("profile").hidden = tab !== "profile";
-  $("bag").hidden = $("numbers").hidden = true;
+  $("bag").hidden = $("numbers").hidden = $("venues").hidden = true;
   $("course").inert = tab !== "course";
   for (const b of document.querySelectorAll("nav button")) b.toggleAttribute("aria-current", b.dataset.tab === tab);
   if (tab === "course" && !courseOpened) { courseOpened = true; openCourse(); }
 }
 document.querySelector("nav").onclick = e => { const b = e.target.closest("button"); if (b) { go(b.dataset.tab); online.sync(); } };
+// The tees you play, or White at a course that doesn't have them.
+const teesAt = id => { const tees = live?.mine.tees ?? localStorage.getItem("tees"); return courses[id].cards[tees] ? tees : "White"; };
 const cardOf = r => courses[r.course].cards[r.tees];
 // Switches everything over to a course.
 function useCourse(id) {
@@ -504,7 +520,7 @@ function useCourse(id) {
   hole = course.holes[0];
   target = picked = weather = null;
   found = false; // so GPS picks the hole again
-  $("where").value = course.id;
+  $("whereName").textContent = course.name;
   $("tees").innerHTML = Object.keys(course.cards).map(t => `<option>${t}</option>`).join("");
   getWeather();
 }
@@ -516,8 +532,7 @@ function refresh() {
   const before = course;
   if (live) localStorage.setItem("course", live.mine.course);
   useCourse(localStorage.getItem("course") ?? "west-end");
-  const tees = live?.mine.tees ?? localStorage.getItem("tees");
-  $("tees").value = course.cards[tees] ? tees : "White";
+  $("tees").value = teesAt(course.id);
   card = course.cards[$("tees").value];
   course.holes.forEach(place); // some tees start from a different spot
   if (course !== before || !was !== !live) frame(); // the row of names needs room
@@ -604,12 +619,22 @@ function drawRound() {
   $("sum").textContent = `${course.name}, ${$("tees").value} tees. ${all.holes ? (live ? "You: " : "") + summary(all) + (index === null ? "" : ". " + withShots(live?.mine ?? { course: course.id, tees: $("tees").value, scores }, index)) : "No scores yet"}`;
   for (const b of document.querySelectorAll("[data-do=finish]")) b.disabled = !all.holes;
   const playing = live || all.holes;
-  $("where").disabled = !!playing;
+  drawCourses(index, playing);
   $("nowTitle").textContent = playing ? "Your round" : "Start a round";
   $("now").textContent = playing ? (all.holes ? summary(all) : "No scores yet") : "";
   $("play").textContent = playing ? "Continue round" : "Play on my own";
   $("done").hidden = !playing;
   $("rows").innerHTML = live ? groupTable(live.cards, true) : table(card, scores, true);
+}
+function drawCourses(index, playing) {
+  $("coursesNote").textContent = playing ? "Finish your round to change course." : "Tap a course to play it.";
+  $("courseCards").innerHTML = Object.values(courses).map(c => {
+    const tees = teesAt(c.id), add = k => c.cards[tees].reduce((sum, h) => sum + h[k], 0), shots = index === null ? null : courseHandicap(index, c, tees);
+    const fact = (value, name) => `<span><b>${value}</b><small>${name}</small></span>`;
+    return `<button class="box venue" data-course="${c.id}" aria-pressed="${c === course}"${playing ? " disabled" : ""}>
+      <span><strong>${c.name}</strong><small>${tees} tees</small></span>
+      <span class="facts">${fact(add("par"), "Par")}${fact(add("yards").toLocaleString("en-GB"), "Yards")}${fact(shots === null ? "–" : shots < 0 ? "+" + -shots : shots, "Handicap")}</span></button>`;
+  }).join("") + (index === null ? `<p class="box soft">Type your handicap in on Profile to see what it is at each course.</p>` : "");
 }
 function drawPast() {
   const { user } = online, count = online.waiting().length;
@@ -674,10 +699,11 @@ $("indexForm").onsubmit = e => {
   $("ownIndex").open = false;
   refresh();
 };
-// My stats and My clubs are screens inside Profile, so the Profile button stays lit and takes you back.
-for (const [open, screen, title, close] of [["openStats", "numbers", "numbersTitle", "closeStats"], ["openClubs", "bag", "bagTitle", "closeClubs"]]) {
-  $(open).onclick = () => { $("profile").hidden = true; $(screen).hidden = false; $(screen).scrollTop = 0; $(title).focus(); };
-  $(close).onclick = () => { go("profile"); $(open).focus(); };
+// Screens inside Home or Profile, so that button stays lit and takes you back.
+for (const [tab, open, screen, title, close] of [["home", "where", "venues", "coursesTitle", "closeCourses"],
+  ["profile", "openStats", "numbers", "numbersTitle", "closeStats"], ["profile", "openClubs", "bag", "bagTitle", "closeClubs"]]) {
+  $(open).onclick = () => { $(tab).hidden = true; $(screen).hidden = false; $(screen).scrollTop = 0; $(title).focus(); };
+  $(close).onclick = () => { go(tab); $(open).focus(); };
 }
 $("play").onclick = () => go("course");
 async function signIn() {
@@ -728,7 +754,13 @@ $("past").onclick = async e => {
   try { await online.remove(round); } catch { alert("Couldn't delete it. Check your signal and try again."); }
   drawPast();
 };
-$("where").onchange = e => { localStorage.setItem("course", e.target.value); refresh(); };
+$("courseCards").onclick = e => {
+  const b = e.target.closest("button");
+  if (!b) return;
+  localStorage.setItem("course", b.dataset.course);
+  refresh();
+  $("closeCourses").onclick();
+};
 $("tees").onchange = async e => {
   localStorage.setItem("tees", e.target.value);
   if (live) await tryIt(() => online.setTees(e.target.value));
@@ -778,7 +810,6 @@ try {
     const [{ holes }, cards, heights] = await Promise.all(c.files.map(f => get(f).then(r => r.json())));
     return [id, { id, ...c, holes, cards, heights }];
   })));
-  $("where").innerHTML = Object.values(courses).map(c => `<option value="${c.id}">${c.name}</option>`).join("");
   const invite = new URLSearchParams(location.search).get("join");
   setJoin(invite ?? localStorage.getItem("join")); // remembered while they sign in
   if (invite) history.replaceState(null, "", location.pathname);
