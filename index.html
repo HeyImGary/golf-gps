@@ -53,20 +53,10 @@ table { width: 100%; border-collapse: collapse; text-align: center; margin-botto
 td, th { border-bottom: 1px solid #d4dbd2; padding: 3px 2px; font-size: 15px; }
 td button { min-height: 40px; min-width: 44px; padding: 0; }
 tr.sub td { font-weight: bold; background: #eef4ec; padding: 9px 2px; }
-#past { padding: 0; list-style: none; }
-#past li { padding: 8px 0; border-bottom: 1px solid #d4dbd2; }
-#credit a { color: inherit; }
-#credit { font-size: 10px; color: #fff; background: rgb(0 0 0 / .6); padding: 1px 6px; }
-.dot, .target { transform: translateY(50%); border: 3px solid #fff; border-radius: 50%; box-shadow: 0 0 4px #000; }
-.dot { width: 16px; height: 16px; pointer-events: none; }
-/* Big enough to grab with a thumb. The tee sits on its middle, the flag on the foot of its pole. */
-.tee, .flag { width: 48px; height: 48px; filter: drop-shadow(0 0 2px #000); }
-.tee { transform: translateY(50%); }
-.tee svg, .flag svg { display: block; width: 100%; height: 100%; }
-.me { width: 20px; height: 20px; background: #2563eb; }
-.target { width: 44px; height: 44px; background: radial-gradient(#fff 3px, transparent 4px); }
-.dist { transform: translate(32px, 50%); font: bold 20px Verdana, sans-serif; color: #fff; pointer-events: none;
-  text-shadow: 0 0 4px #000, 0 0 4px #000, 0 0 2px #000; }
+#top, #account { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+#account { background: #eef4ec; border-radius: 12px; padding: 10px; margin: 8px 0; font-size: 14px; }
+details { border-bottom: 1px solid #d4dbd2; padding: 10px 0; }
+summary { cursor: pointer; }
 </style>
 </head>
 <body>
@@ -100,23 +90,28 @@ tr.sub td { font-weight: bold; background: #eef4ec; padding: 9px 2px; }
 </footer>
 <dialog id="round" aria-labelledby="roundTitle">
   <form method="dialog"><h2 id="roundTitle">My round</h2><button>Close</button></form>
-  <label>Tees <select id="tees"></select></label>
+  <div id="top"><label>Tees <select id="tees"></select></label> <button id="openPast">Past rounds</button></div>
   <p id="sum"></p>
-  <table><thead><tr><th>Hole</th><th>Par</th><th>SI</th><th>Yards</th><th>Score</th><th>+/−</th></tr></thead><tbody id="rows"></tbody></table>
+  <table id="rows"></table>
   <button id="finish">Finish and save round</button>
-  <h2>Past rounds</h2>
-  <ul id="past"></ul>
 </dialog>
+<dialog id="history" aria-labelledby="historyTitle">
+  <form method="dialog"><h2 id="historyTitle">Past rounds</h2><button>Close</button></form>
+  <div id="account"><p id="who"></p><button id="sign"></button></div>
+  <div id="past"></div>
+</dialog>
+<script src="supabase.js"></script>
 <script type="module">
+import * as online from "./online.js";
 import { total, toParText } from "./score.js";
 import { toXY, fromXY, yards, greenYards, middleOf, nearestHole, yardsToLine, bearing, halfway, heightAt, playsLike } from "./geo.js";
 const $ = id => document.getElementById(id);
 const get = async f => { const r = await fetch(f); if (!r.ok) throw Error(f); return r; };
 let course, cards, card, key, heights, hole, me = null, gpsMsg = "Looking for GPS…", found = false;
 let target = null, map, marks, weather = null, heading = 0;
-// Your scores, kept on this phone: { hole number: strokes }, and finished rounds, newest first.
+// Your scores for the round you're playing, kept on this phone: { hole number: strokes }
 const saved = (name, empty) => JSON.parse(localStorage.getItem(name)) ?? empty;
-let scores = saved("scores", {}), rounds = saved("rounds", []);
+let scores = saved("scores", {});
 // Tees and greens you've dragged, kept on this phone: { hole number: { tee: [lat, lon], green: [lat moved, lon moved] } }
 const moves = saved("moves", {});
 
@@ -252,6 +247,7 @@ $("next").onclick = () => show(course.holes[hole.n % course.holes.length]);
 $("reset").onclick = () => { target = null; move(null); frame(); };
 function setScore(step) {
   const now = scores[hole.n], next = now ? now + step : card[hole.n - 1].par; // the first tap gives you par
+  if (next > 30) return;
   if (next > 0) scores[hole.n] = next; else delete scores[hole.n];
   localStorage.setItem("scores", JSON.stringify(scores));
   draw();
@@ -260,19 +256,48 @@ $("less").onclick = () => setScore(-1);
 $("more").onclick = () => setScore(1);
 
 const summary = t => `${t.strokes} strokes, ${toParText(t.toPar)}${t.toPar ? "" : " par"}, ${t.holes} ${t.holes === 1 ? "hole" : "holes"}`;
+function table(card, scores, links) {
+  const row = h => `<tr><td>${links ? `<button data-hole="${h.hole}" aria-label="Go to hole ${h.hole}">${h.hole}</button>` : h.hole}</td>
+    <td>${h.par}</td><td>${h.si}</td><td>${h.yards}</td><td>${scores[h.hole] ?? "–"}</td><td>${scores[h.hole] ? toParText(scores[h.hole] - h.par) : ""}</td></tr>`;
+  const half = (name, holes) => { const t = total(holes, scores), add = k => holes.reduce((a, h) => a + h[k], 0);
+    return holes.map(row).join("") + `<tr class="sub"><td>${name}</td><td>${add("par")}</td><td></td><td>${add("yards")}</td>
+      <td>${t.strokes || "–"}</td><td>${t.holes ? toParText(t.toPar) : ""}</td></tr>`; };
+  return `<thead><tr><th>Hole</th><th>Par</th><th>SI</th><th>Yards</th><th>Score</th><th>+/−</th></tr></thead>
+    <tbody>${half("Out", card.slice(0, 9))}${half("In", card.slice(9))}</tbody>`;
+}
 function drawRound() {
   const all = total(card, scores);
   $("sum").textContent = all.holes ? summary(all) : "No scores yet";
   $("finish").disabled = !all.holes;
-  const row = h => `<tr><td><button data-hole="${h.hole}" aria-label="Go to hole ${h.hole}">${h.hole}</button></td><td>${h.par}</td><td>${h.si}</td>
-    <td>${h.yards}</td><td>${scores[h.hole] ?? "–"}</td><td>${scores[h.hole] ? toParText(scores[h.hole] - h.par) : ""}</td></tr>`;
-  const half = (name, holes) => { const t = total(holes, scores), add = k => holes.reduce((a, h) => a + h[k], 0);
-    return holes.map(row).join("") + `<tr class="sub"><td>${name}</td><td>${add("par")}</td><td></td><td>${add("yards")}</td>
-      <td>${t.strokes || "–"}</td><td>${t.holes ? toParText(t.toPar) : ""}</td></tr>`; };
-  $("rows").innerHTML = half("Out", card.slice(0, 9)) + half("In", card.slice(9));
-  $("past").innerHTML = rounds.map(r => `<li><b>${new Date(r.date).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}</b>, ${r.tees} tees<br>${summary(r)}</li>`).join("")
-    || "<li>None yet</li>";
+  $("rows").innerHTML = table(card, scores, true);
 }
+function drawPast() {
+  const { user } = online, count = online.waiting().length;
+  $("who").textContent = user ? `Signed in as ${user.user_metadata.full_name ?? user.email}.` + (count ? ` ${count} not sent yet.` : " All rounds are saved online.")
+    : "Sign in to keep your rounds safe if you lose or change your phone.";
+  $("sign").textContent = user ? "Sign out" : "Sign in with Google";
+  const open = new Set([...$("past").querySelectorAll("details[open]")].map(d => d.dataset.id));
+  $("past").innerHTML = online.pastRounds().map(r => `<details data-id="${r.id}"${open.has(r.id) ? " open" : ""}>
+    <summary><b>${new Date(r.date).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}</b>, ${r.tees} tees${r.waiting ? ", only on this phone" : ""}<br>${summary(total(cards[r.tees], r.scores))}</summary>
+    <table>${table(cards[r.tees], r.scores)}</table><button data-remove="${r.id}">Delete this round</button></details>`).join("") || "<p>No rounds yet. Finish a round and it will show here.</p>";
+}
+$("openPast").onclick = () => { drawPast(); $("history").showModal(); online.sync().then(drawPast); };
+$("sign").onclick = async () => {
+  if (!online.user) {
+    const { error } = await online.signIn();
+    if (error) alert("Couldn't sign in. Check your signal and try again.");
+    return;
+  }
+  if (!await online.sync() && !confirm("Some rounds haven't been sent yet. They'll stay on this phone and go to whoever signs in next. Sign out anyway?")) return;
+  await online.signOut();
+  drawPast();
+};
+$("past").onclick = async e => {
+  const round = online.pastRounds().find(r => r.id === e.target.dataset.remove);
+  if (!round || !confirm("Delete this round for good?")) return;
+  try { await online.remove(round); } catch { alert("Couldn't delete it. Check your signal and try again."); }
+  drawPast();
+};
 $("tees").onchange = e => { card = cards[e.target.value]; localStorage.setItem("tees", e.target.value); drawRound(); draw(); };
 $("open").onclick = () => { drawRound(); $("round").showModal(); };
 $("rows").onclick = e => {
@@ -282,12 +307,12 @@ $("rows").onclick = e => {
 $("finish").onclick = () => {
   const t = total(card, scores);
   if (!confirm(`Save this round and start a new one?\n${summary(t)}`)) return;
-  rounds = [{ date: Date.now(), tees: $("tees").value, ...t, scores }, ...rounds];
-  localStorage.setItem("rounds", JSON.stringify(rounds)); // saved first, so a failure can't lose the scores
+  online.keep({ date: Date.now(), tees: $("tees").value, scores }); // kept first, so a failure can't lose the scores
   scores = {};
   localStorage.setItem("scores", "{}");
   drawRound();
   draw();
+  online.sync().then(drawPast);
 };
 $("find").onclick = () => { if (atCourse()) show(holeHere()); };
 try {
@@ -296,6 +321,7 @@ try {
     get("photo-key.txt").then(r => r.text()).then(t => t.trim())]);
   card = cards[localStorage.getItem("tees")] ?? cards.White;
   $("tees").innerHTML = Object.keys(cards).map(t => `<option${cards[t] === card ? " selected" : ""}>${t}</option>`).join("");
+  online.start(drawPast);
   course.holes.forEach(place);
   hole = course.holes[0];
   draw();
