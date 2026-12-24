@@ -51,7 +51,7 @@ footer > * { pointer-events: auto; }
 #msg.warn { background: #fef3c7; color: var(--ink); }
 #reset { padding: 0 14px; font-size: 13px; }
 #bar { display: flex; align-items: center; justify-content: space-between; width: 100%; max-width: 340px; padding: 2px 6px; }
-#find, #open { width: 72px; font-size: 11px; font-weight: 500; }
+#blob, #open { width: 72px; font-size: 11px; font-weight: 500; }
 #score { display: flex; align-items: center; }
 #score button { font-size: 26px; font-weight: 400; min-width: 48px; min-height: 48px; }
 #score p { width: 44px; font-size: 11px; line-height: 1.15; }
@@ -231,7 +231,7 @@ tr.sub td { font-weight: 700; background: var(--tint); }
     <button id="fairway"></button>
   </div>
   <div id="bar">
-    <button id="find" aria-label="Find my hole"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 1h2v3.1A8 8 0 0 1 19.900 11H23v2h-3.100A8 8 0 0 1 13 19.900V23h-2v-3.100A8 8 0 0 1 4.100 13H1v-2h3.100A8 8 0 0 1 11 4.100zM12 6a6 6 0 1 0 0 12 6 6 0 0 0 0-12zm0 3.500a2.500 2.500 0 1 1 0 5 2.500 2.500 0 0 1 0-5z"/></svg>Find hole</button>
+    <button id="blob"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1l5.500 5.500-1.400 1.400L13 4.800V11h-2V4.800L7.900 7.900 6.500 6.500zM12 13a5 5 0 1 0 0 10 5 5 0 0 0 0-10zm0 2a3 3 0 1 1 0 6 3 3 0 0 1 0-6z"/></svg>Picked up</button>
     <div id="score" role="group" aria-label="Score">
       <button id="less" aria-label="One less">−</button>
       <p aria-live="polite"><b id="strokes">–</b><span id="vs">Score</span></p>
@@ -557,6 +557,12 @@ function setScore(step) {
   const p = player(), now = p.scores[hole.n], next = now ? now + step : course.cards[p.tees][hole.n - 1].par; // the first tap gives you par
   if (next <= 30) putScore(p, hole.n, next);
 }
+// What a player puts down for picking up on a hole, from their own handicap.
+function pickedUpScore(p, n) {
+  const index = (live ? p.handicap : myIndex()) ?? null;
+  return mostOn(course.cards[p.tees][n - 1], index === null ? null : courseHandicap(index, course, p.tees));
+}
+$("blob").onclick = () => putScore(player(), hole.n, pickedUpScore(player(), hole.n));
 // Anyone in a shared round can change anyone's score, until that player finishes. 0 clears it.
 function putScore(p, n, next) {
   if (p.finished) return alert(`${first(p.name)} has finished, so that card can't be changed.`);
@@ -956,8 +962,7 @@ const whose = id => live ? live.cards.find(q => q.id === id) : player();
 function enterScore(n, id) {
   const p = whose(id);
   if (!p) return;
-  const now = p.scores[n], h = course.cards[p.tees][n - 1], { par } = h;
-  const index = (live ? p.handicap : myIndex()) ?? null, most = mostOn(h, index === null ? null : courseHandicap(index, course, p.tees));
+  const now = p.scores[n], { par } = course.cards[p.tees][n - 1], most = pickedUpScore(p, n);
   entering = { n, id };
   $("enterTitle").textContent = (live ? (p === live.mine ? "You" : first(p.name)) + ", hole " : "Hole ") + n;
   $("enterPar").textContent = "Par " + par;
@@ -1000,7 +1005,6 @@ $("cancel").onclick = () => {
   localStorage.removeItem("stats");
   refresh();
 };
-$("find").onclick = () => { if (atCourse()) show(holeHere()); };
 function openCourse() {
   window.startMap = startMap;
   const script = document.createElement("script");
