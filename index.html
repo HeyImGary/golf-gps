@@ -124,18 +124,31 @@ ol:empty { display: none; }
 .page .open { display: flex; align-items: center; justify-content: space-between; width: 100%; background: #fff; color: inherit; border-radius: 14px; }
 .open > * { margin: 0; }
 .open span { font-weight: 400; }
-.page #cancel { float: right; }
-#bagTitle, #numbersTitle, #coursesTitle { outline: 0; }
-.page #where { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 10px; text-align: left; }
-#whereName { color: var(--ink); }
-.page .venue { display: block; width: 100%; padding: 14px 16px; background: #fff; color: inherit; border-radius: 14px; text-align: left; }
-.page .venue:disabled { opacity: 1; cursor: default; }
-.venue[aria-pressed=true] { border-color: var(--green); box-shadow: inset 0 0 0 1px var(--green); }
-.venue > span { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
-.venue strong { font-size: 18px; }
-.venue .facts > span { flex: 1; }
-.venue .facts b { display: block; font-size: 24px; line-height: 1.2; }
-.venue small { font-weight: 400; }
+#bagTitle, #numbersTitle { outline: 0; }
+.venue { background: #fff; border: 1px solid var(--line); border-radius: 18px; overflow: hidden; margin-top: 14px; }
+.venue.on { border-color: var(--green); box-shadow: 0 0 0 1px var(--green); }
+.page .venue > button { position: relative; display: block; width: 100%; height: 150px; padding: 0; border-radius: 0; color: #fff; opacity: 1; }
+.page .venue.on > button { height: 220px; }
+.page .venue > button:focus-visible { outline-offset: -3px; border-radius: 18px; }
+.venue img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.venue button > span { position: absolute; inset: auto 0 0; padding: 32px 16px 12px; text-align: left; font-size: 14px; font-weight: 400;
+  background: linear-gradient(rgb(8 16 10 / 0), rgb(8 16 10 / .68) 45%, rgb(8 16 10 / .82)); }
+.venue strong { display: block; font-size: 24px; line-height: 1.15; }
+#pick { padding: 14px 16px 6px; }
+#pick > * + * { margin-top: 12px; }
+#tees, #facts, #ends { display: flex; justify-content: space-around; text-align: center; }
+#ends { justify-content: space-between; }
+#ends[hidden] { display: none; }
+.page #tees button { width: 72px; padding: 0; background: none; color: inherit; font-size: 14px; font-weight: 400; }
+.page #tees button[aria-pressed=true] { font-weight: 700; }
+#tees i { display: block; width: 48px; height: 48px; margin: 0 auto 4px; padding: 4px; border: 3px solid transparent; border-radius: 50%; }
+#tees [aria-pressed=true] i { border-color: var(--green); }
+#tees i::before { content: ""; display: block; height: 100%; border: 1px solid rgb(0 0 0 / .35); border-radius: 50%; background: var(--paint); }
+#facts > span { flex: 1; color: var(--soft); font-size: 14px; }
+#facts b { display: block; font-size: 24px; line-height: 1.15; color: var(--ink); }
+.page #friends { width: 100%; background: none; }
+#photos { margin-top: 12px; }
+#photos a { color: var(--green); }
 summary { cursor: pointer; }
 #addClub summary, #ownIndex summary { color: var(--green); font-weight: 600; padding: 10px 0; }
 #past details + details { border-top: 1px solid var(--line); }
@@ -210,23 +223,18 @@ tr.sub td { font-weight: 700; background: var(--tint); }
   <button id="dropShot" class="plain">Don't save it</button>
 </dialog>
 <main id="home" class="page">
-  <h1 id="hello">Welcome</h1>
-  <section class="box">
-    <h2 id="nowTitle"></h2>
-    <button id="where"><span id="whereName"></span><span>All courses ›</span></button>
-    <div class="row"><label for="tees">Tees</label><select id="tees"></select></div>
-    <p id="now" class="soft"></p>
-    <button id="play" class="go"></button>
-    <button id="done" class="plain" data-do="finish">Finish round</button>
-    <button id="cancel" class="plain"></button>
-  </section>
-  <section class="box" id="together"></section>
-</main>
-<main id="venues" class="page" hidden>
-  <button id="closeCourses" class="plain">‹ Home</button>
-  <h1 id="coursesTitle" tabindex="-1">Courses</h1>
-  <p id="coursesNote" class="soft"></p>
+  <h1 id="hello">Loading</h1>
   <div id="courseCards"></div>
+  <section class="box" id="together" hidden></section>
+  <p id="photos"><small>Photos by Chris Heaton (cropped), <a href="https://creativecommons.org/licenses/by-sa/2.0/">CC BY-SA 2.0</a></small></p>
+  <div id="pick" hidden>
+    <div id="tees" role="group" aria-label="Tees"></div>
+    <div id="facts" aria-live="polite"></div>
+    <p id="noIndex" class="soft">Type your handicap in on Profile to see your shots.</p>
+    <button id="play" class="go"></button>
+    <button id="friends"></button>
+    <div id="ends"><button class="plain" data-do="finish">Finish round</button><button id="cancel" class="plain"></button></div>
+  </div>
 </main>
 <main id="profile" class="page" hidden>
   <h1 id="name"></h1>
@@ -281,7 +289,7 @@ const esc = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt()};`);
 const first = name => name.split(" ")[0];
 const $ = id => document.getElementById(id);
 const get = async f => { const r = await fetch(f); if (!r.ok) throw Error(f); return r; };
-let courses, course, card, key, hole, me = null, gpsMsg = "Looking for GPS…", found = false;
+let courses, course, myTees, card, key, hole, me = null, gpsMsg = "Looking for GPS…", found = false;
 let target = null, map, marks, weather = null, heading = 0;
 // Your scores for the round you're playing, kept on this phone: { hole number: strokes }
 const saved = (name, empty) => JSON.parse(localStorage.getItem(name)) ?? empty;
@@ -296,7 +304,7 @@ const movesKey = () => course.id === "west-end" ? "moves" : "moves-" + course.id
 function place(h) {
   h.mapped ??= { line: h.line, green: h.green };
   const { tee, green: [dy, dx] = [0, 0] } = moves[h.n] ?? {}, shift = ([y, x]) => [y + dy, x + dx];
-  h.line = [tee ?? h.tees?.[$("tees").value] ?? h.mapped.line[0], ...h.mapped.line.slice(1, -1), shift(h.mapped.line.at(-1))];
+  h.line = [tee ?? h.tees?.[myTees] ?? h.mapped.line[0], ...h.mapped.line.slice(1, -1), shift(h.mapped.line.at(-1))];
   h.green = h.mapped.green.map(shift);
 }
 function move(change) {
@@ -324,7 +332,8 @@ const myIndex = () => online.notes().handicap ?? handicaps(online.pastRounds(), 
 // Where you were when you tapped Measure. Forgotten after two hours.
 const mark = () => { const m = saved("mark", null); return m && Date.now() - m.at < 7200e3 ? m : null; };
 
-const atCourse = () => me && yardsToLine(me.pt, nearestHole(me.pt, course.holes).line) < 400;
+const isAt = (pt, c) => yardsToLine(pt, nearestHole(pt, c.holes).line) < 400;
+const atCourse = () => me && isAt(me.pt, course);
 
 // Asks for the course's weather, so your own location is never sent.
 async function getWeather() {
@@ -465,7 +474,7 @@ $("prev").onclick = () => show(course.holes.at(hole.n - 2));
 $("next").onclick = () => show(course.holes[hole.n % course.holes.length]);
 $("reset").onclick = () => { target = null; move(null); frame(); };
 // The card + and − change: whoever is picked in a shared round, or yours.
-const player = () => live ? live.cards.find(q => q.id === picked) ?? live.mine : { scores, tees: $("tees").value };
+const player = () => live ? live.cards.find(q => q.id === picked) ?? live.mine : { scores, tees: myTees };
 function setScore(step) {
   const p = player(), now = p.scores[hole.n], next = now ? now + step : course.cards[p.tees][hole.n - 1].par; // the first tap gives you par
   if (next > 30) return;
@@ -507,7 +516,7 @@ let courseOpened = false;
 function go(tab) {
   $("home").hidden = tab !== "home";
   $("profile").hidden = tab !== "profile";
-  $("bag").hidden = $("numbers").hidden = $("venues").hidden = true;
+  $("bag").hidden = $("numbers").hidden = true;
   $("course").inert = tab !== "course";
   for (const b of document.querySelectorAll("nav button")) b.toggleAttribute("aria-current", b.dataset.tab === tab);
   if (tab === "course" && !courseOpened) { courseOpened = true; openCourse(); }
@@ -515,6 +524,7 @@ function go(tab) {
 document.querySelector("nav").onclick = e => { const b = e.target.closest("button"); if (b) { go(b.dataset.tab); online.sync(); } };
 // The tees you play, or White at a course that doesn't have them.
 const teesAt = id => { const tees = live?.mine.tees ?? localStorage.getItem("tees"); return courses[id].cards[tees] ? tees : "White"; };
+const PAINT = { Red: "#c8322b", Yellow: "#f2c230", White: "#fff", Blue: "#2563c9" };
 const cardOf = r => courses[r.course].cards[r.tees];
 // Switches everything over to a course.
 function useCourse(id) {
@@ -524,8 +534,7 @@ function useCourse(id) {
   hole = course.holes[0];
   target = picked = weather = null;
   found = false; // so GPS picks the hole again
-  $("whereName").textContent = course.name;
-  $("tees").innerHTML = Object.keys(course.cards).map(t => `<option>${t}</option>`).join("");
+  $("tees").innerHTML = Object.keys(course.cards).map(t => `<button data-tees="${t}"><i style="--paint: ${PAINT[t]}"></i>${t}</button>`).join("");
   getWeather();
 }
 // Something changed online, or on this phone.
@@ -536,8 +545,8 @@ function refresh() {
   const before = course;
   if (live) localStorage.setItem("course", live.mine.course);
   useCourse(localStorage.getItem("course") ?? "west-end");
-  $("tees").value = teesAt(course.id);
-  card = course.cards[$("tees").value];
+  myTees = teesAt(course.id);
+  card = course.cards[myTees];
   course.holes.forEach(place); // some tees start from a different spot
   if (course !== before || !was !== !live) frame(); // the row of names needs room
   draw();
@@ -598,9 +607,10 @@ function drawTogether() {
   const state = live ? "in" : online.user ? "alone" : "out";
   if (state === "alone" && $("together").dataset.state === state) return; // don't wipe a code being typed
   $("together").dataset.state = state;
-  if (state === "out") $("together").innerHTML = `<h2>Play with friends</h2><p class="soft">${join ? "A friend has invited you to a round. Sign in to join." : "Sign in to play together and see each other's scores."}</p><button class="go" data-do="signIn">Sign in with Google</button>`;
-  else if (state === "alone") $("together").innerHTML = `<h2>Play with friends</h2><p class="soft">Start a round and send them the link, or type in their code.</p><button data-do="start">Start a shared round</button>
-    <form id="joinForm"><input id="joinCode" aria-label="Round code" placeholder="Code" maxlength="6" autocomplete="off" required><button>Join</button></form>`;
+  $("together").hidden = state === "out" && !join;
+  $(state === "out" ? "hello" : "courseCards").after($("together")); // an invite goes at the top
+  if (state === "out") $("together").innerHTML = `<h2>Play with friends</h2><p class="soft">A friend has invited you to a round. Sign in to join.</p><button class="go" data-do="signIn">Sign in with Google</button>`;
+  else if (state === "alone") $("together").innerHTML = `<h2>Join a friend's round</h2><form id="joinForm"><input id="joinCode" aria-label="Round code" placeholder="Code" maxlength="6" autocomplete="off" required><button>Join</button></form>`;
   else $("together").innerHTML = `<div class="row"><h2>Playing together</h2><b id="code" aria-label="Round code ${[...live.code].join(" ")}">${live.code}</b></div><ol>${board()}</ol>
     ${fair() ? "" : `<small>${live.mine.handicap == null ? "Type your handicap in on Profile to play for points." : "In order of strokes until everyone has a handicap."}</small>`}
     <div><button data-do="share">Send link</button></div>`;
@@ -612,39 +622,51 @@ function withShots(r, index) {
   return `${points(card, scores, shots)} points${t.holes === 18 ? `, net ${t.strokes - shots}` : ""}`;
 }
 function drawRound() {
-  const { counted } = handicaps(online.pastRounds(), courses), typed = online.notes().handicap, index = myIndex(), shots = index !== null && courseHandicap(index, course, $("tees").value);
+  const { counted } = handicaps(online.pastRounds(), courses), typed = online.notes().handicap, index = myIndex(), shots = index !== null && courseHandicap(index, course, myTees);
   $("index").textContent = index === null ? "" : index < 0 ? "+" + -index : index.toFixed(1); // better than 0 is written with a plus
   $("shots").textContent = index === null ? `Finish ${3 - counted} more full ${counted === 2 ? "round" : "rounds"} to see your handicap.`
-    : `${course.name}, ${$("tees").value} tees: you ${shots < 0 ? "give back" : "get"} ${Math.abs(shots)} ${Math.abs(shots) === 1 ? "shot" : "shots"}.`;
+    : `${course.name}, ${myTees} tees: you ${shots < 0 ? "give back" : "get"} ${Math.abs(shots)} ${Math.abs(shots) === 1 ? "shot" : "shots"}.`;
   $("indexFrom").textContent = typed == null ? "A guide, not official. Only full 18-hole rounds count." : "Typed in by you.";
   if (document.activeElement !== $("typed")) $("typed").value = typed ?? "";
   const all = total(card, live?.mine.scores ?? scores);
   drawTogether();
-  $("sum").textContent = `${course.name}, ${$("tees").value} tees. ${all.holes ? (live ? "You: " : "") + summary(all) + (index === null ? "" : ". " + withShots(live?.mine ?? { course: course.id, tees: $("tees").value, scores }, index)) : "No scores yet"}`;
+  $("sum").textContent = `${course.name}, ${myTees} tees. ${all.holes ? (live ? "You: " : "") + summary(all) + (index === null ? "" : ". " + withShots(live?.mine ?? { course: course.id, tees: myTees, scores }, index)) : "No scores yet"}`;
   for (const b of document.querySelectorAll("[data-do=finish]")) b.disabled = !all.holes;
-  const playing = live || all.holes;
-  drawCourses(index, playing);
-  $("nowTitle").textContent = playing ? "Your round" : "Start a round";
-  $("now").textContent = playing ? (all.holes ? summary(all) : "No scores yet") : "";
-  $("play").textContent = playing ? "Continue round" : "Play on my own";
-  $("done").hidden = $("cancel").hidden = !playing;
-  $("cancel").textContent = live ? "Leave round" : "Cancel round";
+  drawCourses(index, all);
   $("rows").innerHTML = live ? groupTable(live.cards, true) : table(card, scores, true);
 }
-function drawCourses(index, playing) {
-  $("coursesNote").textContent = playing ? "Finish your round to change course." : "Tap a course to play it.";
-  $("courseCards").innerHTML = Object.values(courses).map(c => {
-    const tees = teesAt(c.id), add = k => c.cards[tees].reduce((sum, h) => sum + h[k], 0), shots = index === null ? null : courseHandicap(index, c, tees);
-    const fact = (value, name) => `<span><b>${value}</b><small>${name}</small></span>`;
-    return `<button class="box venue" data-course="${c.id}" aria-pressed="${c === course}"${playing ? " disabled" : ""}>
-      <span><strong>${c.name}</strong><small>${tees} tees</small></span>
-      <span class="facts">${fact(add("par"), "Par")}${fact(add("yards").toLocaleString("en-GB"), "Yards")}${fact(shots === null ? "–" : shots < 0 ? "+" + -shots : shots, "Handicap")}</span></button>`;
-  }).join("") + (index === null ? `<p class="box soft">Type your handicap in on Profile to see what it is at each course.</p>` : "");
+// Every course has a card. The one you've picked is open, and during a round it's the only one.
+function drawCourses(index, all) {
+  const playing = live || all.holes;
+  $("hello").textContent = playing ? "Your round" : "Where are you playing?";
+  for (const c of Object.values(courses)) {
+    const box = document.querySelector(`[data-course="${c.id}"]`), on = c === course, tees = teesAt(c.id);
+    const add = k => c.cards[tees].reduce((sum, h) => sum + h[k], 0), yds = add("yards").toLocaleString("en-GB");
+    const shots = index === null ? null : courseHandicap(index, c, tees), shotsName = Math.abs(shots) === 1 ? "shot" : "shots";
+    box.hidden = playing && !on;
+    box.classList.toggle("on", on);
+    const top = box.querySelector("button");
+    top.disabled = !!playing;
+    top.setAttribute("aria-expanded", on);
+    box.querySelector("[data-line]").textContent = playing ? (all.holes ? summary(all) : "No scores yet") : on ? "Pick your tees"
+      : `${tees} tees, ${yds} yards${shots === null ? "" : `, ${shots < 0 ? "−" : ""}${Math.abs(shots)} ${shotsName}`}`;
+    if (!on) continue;
+    if ($("pick").parentNode !== box) box.append($("pick"));
+    $("facts").innerHTML = [[yds, "yards"], [add("par"), "par"], [shots === null ? "–" : shots < 0 ? "−" + -shots : shots, shotsName + " for you"]]
+      .map(([value, name]) => `<span><b>${value}</b>${name}</span>`).join("");
+  }
+  for (const b of $("tees").children) b.setAttribute("aria-pressed", b.dataset.tees === myTees);
+  $("noIndex").hidden = index !== null;
+  $("play").textContent = playing ? "Continue round" : "Play";
+  $("friends").hidden = !!live;
+  $("friends").textContent = online.user ? "Play with friends" : "Sign in to play with friends";
+  $("ends").hidden = !playing;
+  $("cancel").textContent = live ? "Leave round" : "Cancel round";
+  $("pick").hidden = false;
 }
 function drawPast() {
   const { user } = online, count = online.waiting().length;
   const name = user && (user.user_metadata.full_name ?? user.email);
-  $("hello").textContent = name ? "Hello " + first(name) : "Welcome";
   $("name").textContent = name || "Profile";
   $("who").textContent = user ? "Signed in with Google." + (count ? ` ${count} not sent yet.` : " All rounds are saved online.")
     : "Sign in to keep your rounds safe if you lose your phone.";
@@ -704,13 +726,13 @@ $("indexForm").onsubmit = e => {
   $("ownIndex").open = false;
   refresh();
 };
-// Screens inside Home or Profile, so that button stays lit and takes you back.
-for (const [tab, open, screen, title, close] of [["home", "where", "venues", "coursesTitle", "closeCourses"],
-  ["profile", "openStats", "numbers", "numbersTitle", "closeStats"], ["profile", "openClubs", "bag", "bagTitle", "closeClubs"]]) {
-  $(open).onclick = () => { $(tab).hidden = true; $(screen).hidden = false; $(screen).scrollTop = 0; $(title).focus(); };
-  $(close).onclick = () => { go(tab); $(open).focus(); };
+// My stats and My clubs are screens inside Profile, so the Profile button stays lit and takes you back.
+for (const [open, screen, title, close] of [["openStats", "numbers", "numbersTitle", "closeStats"], ["openClubs", "bag", "bagTitle", "closeClubs"]]) {
+  $(open).onclick = () => { $("profile").hidden = true; $(screen).hidden = false; $(screen).scrollTop = 0; $(title).focus(); };
+  $(close).onclick = () => { go("profile"); $(open).focus(); };
 }
 $("play").onclick = () => go("course");
+$("friends").onclick = () => online.user ? shareRound(online.startGame) : signIn();
 async function signIn() {
   const { error } = await online.signIn();
   if (error) alert("Couldn't sign in. Check your signal and try again.");
@@ -726,7 +748,7 @@ async function tryIt(job) {
 }
 // Scores already typed can come into the shared round, or be saved as a round of their own.
 async function shareRound(begin) {
-  const n = total(card, scores).holes, round = { course: course.id, tees: $("tees").value, scores, handicap: myIndex(), stats: roundsStats(scores) };
+  const n = total(card, scores).holes, round = { course: course.id, tees: myTees, scores, handicap: myIndex(), stats: roundsStats(scores) };
   const bring = n && confirm(`You already have scores for ${n} ${n === 1 ? "hole" : "holes"}. Bring them into this round?\n\nOK brings them in. Cancel saves them on your profile.`);
   if (!await tryIt(() => begin(round.tees, bring ? scores : {}, round.course))) return false;
   // Scores from a different course can't come into the round, so they're kept as a round of their own too.
@@ -745,7 +767,6 @@ $("together").onsubmit = e => { e.preventDefault(); joinRound($("joinCode").valu
 $("together").onclick = async e => {
   const what = e.target.dataset.do;
   if (what === "signIn") signIn();
-  if (what === "start") shareRound(online.startGame);
   if (what === "share") {
     const url = `${location.origin}${location.pathname}?join=${live.code}`;
     if (navigator.share) navigator.share({ title: "Golf round", text: `Join my round. Code: ${live.code}`, url }).catch(() => {}); // closing the share sheet isn't an error
@@ -758,18 +779,30 @@ $("past").onclick = async e => {
   try { await online.remove(round); } catch { alert("Couldn't delete it. Check your signal and try again."); }
   drawPast();
 };
-$("courseCards").onclick = e => {
-  const b = e.target.closest("button");
-  if (!b) return;
-  localStorage.setItem("course", b.dataset.course);
+function pickCourse(id) {
+  localStorage.setItem("course", id);
   refresh();
-  $("closeCourses").onclick();
+}
+$("courseCards").onclick = async e => {
+  const b = e.target.closest("button"), box = e.target.closest("[data-course]");
+  if (b?.dataset.tees) {
+    localStorage.setItem("tees", b.dataset.tees);
+    if (live) await tryIt(() => online.setTees(b.dataset.tees));
+    refresh();
+  } else if (b && b.parentNode === box && box.dataset.course !== course.id) {
+    pickCourse(box.dataset.course);
+    box.scrollIntoView({ block: "nearest" });
+  }
 };
-$("tees").onchange = async e => {
-  localStorage.setItem("tees", e.target.value);
-  if (live) await tryIt(() => online.setTees(e.target.value));
-  refresh();
-};
+// Opens the course you're standing on, if you've already let the app use your location. It never asks from Home.
+async function pickNearest() {
+  const start = course, allowed = await navigator.permissions?.query({ name: "geolocation" }).catch(() => null);
+  if (allowed?.state !== "granted") return;
+  navigator.geolocation.getCurrentPosition(({ coords }) => {
+    const here = Object.values(courses).find(c => isAt([coords.latitude, coords.longitude], c));
+    if (here && course === start && !courseOpened && !live && !Object.keys(scores).length) pickCourse(here.id);
+  }, () => {}, { maximumAge: 60e3, timeout: 20e3 });
+}
 $("open").onclick = () => { drawRound(); $("round").showModal(); };
 $("rows").onclick = e => {
   const n = e.target.dataset.hole;
@@ -780,7 +813,7 @@ async function finish() {
     if (!confirm("Finish your round? Your card is saved and can't be changed after.") || !await tryIt(() => online.finishGame(roundsStats(live.mine.scores)))) return;
   } else {
     if (!confirm(`Finish this round and save it to your profile?\n${summary(total(card, scores))}`)) return;
-    online.keep({ date: Date.now(), course: course.id, tees: $("tees").value, scores, handicap: myIndex(), stats: roundsStats(scores) }); // kept first, so a failure can't lose the scores
+    online.keep({ date: Date.now(), course: course.id, tees: myTees, scores, handicap: myIndex(), stats: roundsStats(scores) }); // kept first, so a failure can't lose the scores
     scores = {};
     localStorage.setItem("scores", "{}");
     localStorage.removeItem("stats");
@@ -822,17 +855,19 @@ try {
     const [{ holes }, cards, heights] = await Promise.all(c.files.map(f => get(f).then(r => r.json())));
     return [id, { id, ...c, holes, cards, heights }];
   })));
+  $("courseCards").innerHTML = Object.values(courses).map(c => `<section class="venue" data-course="${c.id}"><button><img src="${c.photo}" alt=""><span><strong>${c.name}</strong><span data-line></span></span></button></section>`).join("");
   const invite = new URLSearchParams(location.search).get("join");
   setJoin(invite ?? localStorage.getItem("join")); // remembered while they sign in
   if (invite) history.replaceState(null, "", location.pathname);
   online.start(refresh, myIndex);
   go(!join && (live || Object.keys(scores).length) ? "course" : "home"); // straight back to a round you're playing
+  pickNearest();
   setInterval(getWeather, 10 * 60e3);
   addEventListener("visibilitychange", () => { if (!document.hidden) getWeather(); });
   addEventListener("resize", frame);
 } catch (e) {
   $("hello").textContent = "Couldn't load";
-  $("now").textContent = "Check your signal and open the page again.";
+  $("courseCards").textContent = "Check your signal and open the page again.";
 }
 navigator.serviceWorker?.register("sw.js");
 </script>
