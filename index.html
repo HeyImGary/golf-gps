@@ -165,6 +165,16 @@ summary { cursor: pointer; }
   <button data-tab="course"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 2h2v1l10 4-10 4v11H7z"/></svg>Course</button>
   <button data-tab="profile"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7" r="5"/><path d="M2 22c0-6 5-8 10-8s10 2 10 8z"/></svg>Profile</button>
 </nav>
+<script>
+// If the saved files don't fit together the app can't start, so get a fresh set and try once more.
+addEventListener("error", async e => {
+  if (!/SyntaxError/.test(e.message + e.error) || sessionStorage.getItem("mended")) return;
+  sessionStorage.setItem("mended", "yes");
+  const saved = await caches.open("golf");
+  await saved.addAll((await saved.keys()).map(r => new Request(r.url, { cache: "no-cache" })));
+  location.reload();
+});
+</script>
 <script src="supabase.js"></script>
 <script type="module">
 import * as online from "./online.js";
