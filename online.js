@@ -139,6 +139,10 @@ export async function remove(round) {
 }
 
 export const signIn = () => client.auth.signInWithOAuth({ provider: "google", options: { redirectTo: location.origin + location.pathname } });
+// The same email always gets you the same account, whether you use a code or Google.
+export const sendCode = email => client.auth.signInWithOtp({ email });
+export const useCode = (email, token) => client.auth.verifyOtp({ email, token, type: "email" });
+export const setName = name => client.auth.updateUser({ data: { full_name: name } }); // Google gives us this, an email doesn't
 export async function signOut() {
   await client.auth.signOut({ scope: "local" });
   watch();

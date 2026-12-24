@@ -201,6 +201,11 @@ dialog td .set { background: var(--tint); font-weight: 600; }
 #pad { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 12px 0 8px; }
 #pad button { min-height: 62px; padding: 6px 2px; font-size: 18px; font-weight: 600; line-height: 1.2; align-content: start; }
 #pickedUp { width: 100%; }
+#login > * + * { margin-top: 12px; }
+#loginSay { overflow-wrap: anywhere; }
+#login form[hidden] { display: none; }
+#login input { flex: 1; min-width: 0; }
+#loginMsg:empty { display: none; }
 #pad small { display: block; color: inherit; font-size: 11px; font-weight: 500; line-height: 1.1; }
 #pad [aria-pressed=true] { background: var(--green); color: #fff; }
 td small { display: block; font-size: 11px; line-height: 1.1; }
@@ -260,6 +265,16 @@ tr.sub td { font-weight: 700; background: var(--tint); }
   <div id="pad"></div>
   <button id="pickedUp"></button>
   <button id="noScore" class="plain">Clear score</button>
+</dialog>
+<dialog id="login" aria-labelledby="loginTitle">
+  <form method="dialog"><h2 id="loginTitle"></h2><button class="plain">Close</button></form>
+  <p id="loginSay" class="soft"></p>
+  <button id="google" class="go">Continue with Google</button>
+  <form id="emailForm"><input id="email" type="email" aria-label="Email" placeholder="Or type any email" autocomplete="email" required><button>Send code</button></form>
+  <form id="codeForm"><input id="codeIn" aria-label="Code from the email" placeholder="Code" inputmode="numeric" autocomplete="one-time-code" required><button>Sign in</button></form>
+  <form id="nameForm"><input id="yourName" aria-label="Your name" placeholder="Your name" autocomplete="name" maxlength="40" required><button>Save</button></form>
+  <p id="loginMsg" role="alert"></p>
+  <button id="otherEmail" class="plain">Use a different email or send a new code</button>
 </dialog>
 <dialog id="shot" aria-labelledby="shotTitle">
   <form method="dialog"><h2 id="shotTitle"></h2><button class="plain">Close</button></form>
@@ -368,7 +383,7 @@ let teeOff = null; // the hour you've tapped on Home
 const saved = (name, empty) => JSON.parse(localStorage.getItem(name)) ?? empty;
 let scores = saved("scores", {});
 let live = null, picked = null; // the shared round you're in, and whose card + and − change (null is yours)
-let join = null, askedToSignIn = false; // the code from a friend's link
+let join = null, askedToSignIn = false, askedName = false; // the code from a friend's link
 // Tees and greens you've dragged, kept on this phone: { hole number: { tee: [lat, lon], green: [lat moved, lon moved] } }
 let moves = {};
 const movesKey = () => course.id === "west-end" ? "moves" : "moves-" + course.id;
@@ -652,6 +667,8 @@ function refresh() {
   if (live) {
     setJoin(null);
     if (live.code !== code.toUpperCase()) alert("You're already in a round. Finish or leave it, then open the link again.");
+  } else if (online.user && !named()) {
+    if (!askedName) { askedName = true; login("name"); } // the invite waits for it
   } else if (online.user) {
     setJoin(null);
     joinRound(code);
@@ -710,7 +727,7 @@ function drawTogether(playing) {
   if (state === "alone" && $("together").dataset.state === state) return; // don't wipe a code being typed
   $("together").dataset.state = state;
   $(state === "out" ? "hello" : "now").after($("together")); // an invite goes at the top
-  if (state === "out") $("together").innerHTML = `<h2>Play with friends</h2><p class="soft">A friend has invited you to a round. Sign in to join.</p><button class="go" data-do="signIn">Sign in with Google</button>`;
+  if (state === "out") $("together").innerHTML = `<h2>Play with friends</h2><p class="soft">A friend has invited you to a round. Sign in to join.</p><button class="go" data-do="signIn">Sign in</button>`;
   if (state === "alone") $("together").innerHTML = `<h2>Join a friend's round</h2><form id="joinForm"><input id="joinCode" aria-label="Round code" placeholder="Code" maxlength="6" autocomplete="off" required><button>Join</button></form>`;
 }
 // What your shots make of a score, once you have a handicap.
@@ -810,7 +827,7 @@ function drawPast() {
   const name = user && (user.user_metadata.full_name ?? user.email);
   $("hello").textContent = name ? "Hello " + first(name) : "Welcome";
   $("name").textContent = name || "Profile";
-  $("who").textContent = user ? "Signed in with Google." + (count ? ` ${count} not sent yet.` : " All rounds are saved online.")
+  $("who").textContent = user ? `Signed in as ${user.email}.` + (count ? ` ${count} not sent yet.` : " All rounds are saved online.")
     : "Sign in to keep your rounds safe if you lose your phone.";
   $("sign").textContent = user ? "Sign out" : "Sign in";
   const open = new Set([...$("past").querySelectorAll("details[open]")].map(d => d.dataset.id));
@@ -886,10 +903,56 @@ function clearRound() {
   localStorage.setItem("scores", "{}");
   localStorage.removeItem("started");
 }
-async function signIn() {
-  const { error } = await online.signIn();
-  if (error) alert("Couldn't sign in. Check your signal and try again.");
+// Signing in: with Google, or with a code sent to any email. Someone new who used an email then types their name, so friends know who they are.
+const named = () => online.user?.user_metadata.full_name;
+function login(step) {
+  const { email } = saved("codeSent", {});
+  $("loginTitle").textContent = { start: "Sign in", code: "Check your email", name: "What's your name?" }[step];
+  $("loginSay").textContent = { start: "New here? This makes your account too.", code: `We sent a code to ${email}. If it's not there in a minute, look in your junk mail.`, name: "Your friends see this on the card." }[step];
+  $("google").hidden = $("emailForm").hidden = step !== "start";
+  $("codeForm").hidden = $("otherEmail").hidden = step !== "code";
+  $("nameForm").hidden = step !== "name";
+  $("loginMsg").textContent = $("codeIn").value = "";
+  if (!$("login").open) $("login").showModal();
+  if (step !== "start") $(step === "code" ? "codeIn" : "yourName").focus();
 }
+// The phone may close the app while you're reading the email, so it remembers a code is on its way. Codes last an hour.
+const signIn = () => login(Date.now() - (saved("codeSent", {}).at ?? 0) < 3600e3 ? "code" : "start");
+// Runs one step of signing in, with its button off until it's done. Gives true if it worked.
+async function loginStep(form, job, wrong) {
+  const b = form.querySelector("button");
+  b.disabled = true;
+  $("loginMsg").textContent = "";
+  const { error } = await job().catch(error => ({ error }));
+  b.disabled = false;
+  if (error) $("loginMsg").textContent = error.status === 429 ? "Too many tries. Wait a minute, then try again."
+    : error.status >= 400 && error.status < 500 ? wrong : "That didn't work. Check your signal and try again.";
+  return !error;
+}
+$("google").onclick = async () => {
+  const { error } = await online.signIn();
+  if (error) $("loginMsg").textContent = "Couldn't sign in. Check your signal and try again.";
+};
+$("emailForm").onsubmit = async e => {
+  e.preventDefault();
+  const email = $("email").value.trim();
+  if (!await loginStep(e.target, () => online.sendCode(email), "We couldn't send a code to that email. Check it and try again.")) return;
+  localStorage.setItem("codeSent", JSON.stringify({ email, at: Date.now() }));
+  login("code");
+};
+$("codeForm").onsubmit = async e => {
+  e.preventDefault();
+  const code = $("codeIn").value.replace(/\s/g, "");
+  if (!await loginStep(e.target, () => online.useCode(saved("codeSent", {}).email, code), "That code isn't right, or it has run out.")) return;
+  localStorage.removeItem("codeSent");
+  if (named()) $("login").close(); else login("name");
+};
+$("nameForm").onsubmit = async e => {
+  e.preventDefault();
+  const name = $("yourName").value.trim();
+  if (name && await loginStep(e.target, () => online.setName(name), "That name didn't save. Try again.")) $("login").close();
+};
+$("otherEmail").onclick = () => { localStorage.removeItem("codeSent"); login("start"); };
 $("sign").onclick = async () => {
   if (!online.user) return signIn();
   if (!await online.sync() && !confirm("Some scores may not have been sent yet. Finished rounds stay on this phone and go to whoever signs in next. Sign out anyway?")) return;
@@ -901,6 +964,7 @@ async function tryIt(job) {
 }
 // Scores already typed can come into the shared round, or be saved as a round of their own.
 async function shareRound(begin) {
+  if (!named()) { login("name"); return false; }
   const n = total(card, scores).holes, round = { course: course.id, tees: myTees, scores, handicap: myIndex(), stats: roundsStats(scores) };
   const bring = n && confirm(`You already have scores for ${n} ${n === 1 ? "hole" : "holes"}. Bring them into this round?\n\nOK brings them in. Cancel saves them on your profile.`);
   if (!await tryIt(() => begin(round.tees, bring ? scores : {}, round.course))) return false;
