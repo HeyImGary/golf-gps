@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { greenYards, middleOf, nearestHole, bearing, halfway, heightAt, playsLike, suggestClub, yards } from "./geo.js";
 const near = (a, b, tol) => assert.ok(Math.abs(a - b) < tol, `${a} is not close to ${b}`);
 import { total, toParText, courseHandicap, shotsOn, points, handicaps, roundStats } from "./score.js";
+import { teeTimes, sky, roundWeather } from "./weather.js";
 import { COURSES } from "./courses.js";
 const read = f => JSON.parse(readFileSync(new URL(f, import.meta.url)));
 
@@ -124,6 +125,25 @@ const st = roundStats([over(9, 1), { ...over(20, 2), stats: { 2: { fairway: fals
 assert.deepEqual([st.full, st.average, st.best.toPar, st.putts, st.puttHoles, st.hit, st.fairways], [2, 14.5, 9, 4, 2, 1, 2]);
 assert.deepEqual([st.holes["west-end"][0], st.holes["west-end"].length], [{ hole: 1, average: 2 }, 18]); // 1, 2 and 3 over
 assert.deepEqual([roundStats([], all).best, roundStats([], all).average], [null, null]);
+
+// The weather for a round: light from 8:24am to 3:50pm, rain from 1pm.
+const at = (h, m = 0, d = 25) => new Date(2026, 11, d, h, m).getTime();
+const forecast = { sun: [25, 26].map(d => ({ rise: at(8, 24, d), set: at(15, 50, d) })),
+  hours: Array.from({ length: 48 }, (_, h) => ({ t: at(h), temp: 8, rain: h === 12 ? 30 : h >= 13 && h < 16 ? 80 : 5, gust: h, code: h === 14 ? 71 : 3 })) };
+const times = now => teeTimes(forecast, now).hours.map(h => new Date(h.t).getHours() + (new Date(h.t).getDate() === 26 ? "+" : "")).join();
+assert.equal(times(at(7)), "8,9,10,11,12,13,14,15");
+assert.equal(times(at(12, 30)), "12,13,14,15"); // the hour you're in still counts
+assert.equal(times(at(16)), "8+,9+,10+,11+,12+,13+,14+,15+"); // dark, so tomorrow
+assert.equal(times(at(16, 0, 26)), ""); // too old to use
+const plan = (h, now = at(7)) => roundWeather(forecast, forecast.sun[0], at(h), now);
+assert.deepEqual([plan(8).wet, plan(8).maybe, plan(8).late, plan(8).rain], [undefined, undefined, false, 5]);
+assert.deepEqual(plan(9).maybe, { rain: 30, hole: 14 });
+assert.deepEqual([plan(10).wet.hole, plan(10).late, plan(10).gust], [14, false, 13]);
+assert.deepEqual([plan(12).late, plan(12).darkHole, plan(12).wet.hole, plan(13).wet.hole], [true, 17, 5, 0]);
+assert.equal(plan(10, at(10, 45)).end, at(14, 45)); // teeing off now, not at 10
+assert.equal(sky(forecast.hours[14]), "Snow");
+const june = { sun: [{ rise: at(4, 40), set: at(21, 40) }], hours: forecast.hours };
+assert.deepEqual([teeTimes(june, at(3)).hours.length, new Date(teeTimes(june, at(3)).hours[0].t).getHours()], [16, 6]);
 
 // The icons on the photo are nothing without their styles.
 const page = readFileSync(new URL("./index.html", import.meta.url), "utf8"), css = page.slice(0, page.indexOf("</style>"));

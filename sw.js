@@ -1,5 +1,5 @@
 // Saves the app on the phone. Shows the saved copy at once, then updates it for next time.
-const FILES = ["./", "geo.js", "score.js", "online.js", "courses.js", "supabase.js", "course.json", "scorecard.json", "heights.json",
+const FILES = ["./", "geo.js", "score.js", "online.js", "courses.js", "weather.js", "supabase.js", "course.json", "scorecard.json", "heights.json",
   "outlane-course.json", "outlane-scorecard.json", "outlane-heights.json", "west-end.jpg", "outlane.jpg", "photo-key.txt"];
 // All or nothing: a mix of old and new files doesn't run.
 const update = () => caches.open("golf").then(c => c.addAll(FILES.map(f => new Request(f, { cache: "no-cache" }))));

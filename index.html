@@ -136,7 +136,7 @@ ol:empty { display: none; }
 .venue strong { display: block; font-size: 24px; line-height: 1.15; }
 #pick { padding: 14px 16px; }
 #pick > * + * { margin-top: 12px; }
-#tees, #facts, #ends { display: flex; justify-content: space-around; text-align: center; }
+#tees, #facts, #roundFacts, #ends { display: flex; justify-content: space-around; text-align: center; }
 #ends { justify-content: space-between; }
 #with > * + * { margin-top: 8px; }
 #ends[hidden] { display: none; }
@@ -145,12 +145,35 @@ ol:empty { display: none; }
 #tees i { display: block; width: 48px; height: 48px; margin: 0 auto 4px; padding: 4px; border: 3px solid transparent; border-radius: 50%; }
 #tees [aria-pressed=true] i { border-color: var(--green); }
 #tees i::before { content: ""; display: block; height: 100%; border: 1px solid rgb(0 0 0 / .35); border-radius: 50%; background: var(--paint); }
-#facts > span { flex: 1; color: var(--soft); font-size: 14px; }
-#facts b { display: block; font-size: 24px; line-height: 1.15; color: var(--ink); }
+:is(#facts, #roundFacts) > span { flex: 1; color: var(--soft); font-size: 14px; }
+:is(#facts, #roundFacts) b { display: block; font-size: 24px; line-height: 1.15; color: var(--ink); }
 .page #friends { width: 100%; background: none; }
 #now h2 { font-size: 20px; }
 #now > * + * { margin-top: 12px; }
-#now > h2 + p { margin-top: 2px; }
+/* Before a round the course photo fills the top of the box, with what the weather means for you on it. */
+.photo #nowTop { position: relative; display: flex; flex-direction: column; height: 250px; margin: -14px -16px 0; padding: 14px 16px; border-radius: 13px 13px 0 0; overflow: hidden; isolation: isolate; color: #fff; }
+.photo #nowTop::before { content: ""; position: absolute; inset: 0; background: linear-gradient(rgb(8 16 10 / .72), rgb(8 16 10 / .4) 45%, rgb(8 16 10 / .88)); }
+.photo #nowTop > :not(img) { position: relative; }
+#nowPhoto { position: absolute; z-index: -1; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+#now:not(.photo) :is(#nowPhoto, #nowTemp, #verdict, #plan), .photo #ahead, #plan[hidden] { display: none; }
+.photo h2, .photo #nowScore { max-width: 230px; }
+.photo #nowScore { color: inherit; font-size: 14px; }
+#now #nowTemp { position: absolute; top: 14px; right: 16px; display: flex; align-items: center; gap: 8px; font-size: 34px; font-weight: 700; line-height: 1; }
+#nowTemp svg { width: 36px; height: 36px; margin: 0; }
+#verdict { margin-top: auto; }
+#verdict b { display: block; font-size: 26px; line-height: 1.15; }
+#tee { display: flex; margin: 8px -10px 0; overflow-x: auto; }
+.page #tee button { flex: 1 0 38px; max-width: 64px; min-width: 38px; height: 88px; padding: 0; border-radius: 0; background: none; color: inherit; font-size: 14px; }
+.page #tee .out { background: #d5e7d6; }
+.page #tee .out:not(.out + .out) { border-radius: 10px 0 0 10px; }
+.page #tee .out:not(:has(+ .out)) { border-radius: 0 10px 10px 0; }
+.page #tee .out:not(.out + .out):not(:has(+ .out)) { border-radius: 10px; }
+#tee span { padding: 3px 2px; border-radius: 7px; font-size: 12px; font-weight: 400; }
+#tee [aria-pressed=true] span { background: var(--green); color: #fff; font-weight: 700; }
+#tee svg { width: 24px; height: 24px; margin: 5px auto 3px; }
+#roundFacts { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 12px; }
+#credits { margin-top: 12px; }
+#credits a { color: var(--green); }
 #photos { margin-top: 12px; }
 #photos a { color: var(--green); }
 summary { cursor: pointer; }
@@ -229,14 +252,26 @@ tr.sub td { font-weight: 700; background: var(--tint); }
 <main id="home" class="page">
   <h1 id="hello">Loading</h1>
   <section class="box" id="now" hidden>
-    <h2 id="nowAt"></h2>
-    <p id="nowScore" class="soft"></p>
+    <div id="nowTop">
+      <img id="nowPhoto" alt="">
+      <h2 id="nowAt"></h2>
+      <p id="nowScore" class="soft"></p>
+      <p id="nowTemp"></p>
+      <p id="verdict" aria-live="polite"></p>
+    </div>
+    <div id="plan" hidden>
+      <b id="teeTitle"></b>
+      <div id="tee" role="group" aria-labelledby="teeTitle"></div>
+      <div id="roundFacts"></div>
+    </div>
+    <p id="ahead" class="soft"></p>
     <div id="with"></div>
     <button id="resume" class="go"></button>
     <button id="change">Change course</button>
     <div id="ends"><button class="plain" data-do="finish">Finish round</button><button id="cancel" class="plain"></button></div>
   </section>
   <section class="box" id="together" hidden></section>
+  <p id="credits"><small><a href="https://open-meteo.com/">Weather by Open-Meteo</a><span id="forecastAge"></span><span id="photoCredit">. Photo by Chris Heaton (cropped), <a href="https://creativecommons.org/licenses/by-sa/2.0/">CC BY-SA 2.0</a></span></small></p>
 </main>
 <main id="courses" class="page" hidden>
   <h1>Courses</h1>
@@ -300,6 +335,7 @@ addEventListener("error", async e => {
 import * as online from "./online.js";
 import { COURSES } from "./courses.js";
 import { total, toParText, courseHandicap, points, handicaps, roundStats } from "./score.js";
+import { teeTimes, sky, roundWeather } from "./weather.js";
 import { toXY, fromXY, yards, greenYards, middleOf, nearestHole, yardsToLine, bearing, halfway, heightAt, playsLike, suggestClub } from "./geo.js";
 const esc = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt()};`);
 const first = name => name.split(" ")[0];
@@ -307,6 +343,7 @@ const $ = id => document.getElementById(id);
 const get = async f => { const r = await fetch(f); if (!r.ok) throw Error(f); return r; };
 let courses, course, myTees, card, key, hole, me = null, gpsMsg = "Looking for GPS…", found = false;
 let target = null, map, marks, weather = null, heading = 0;
+let teeOff = null; // the hour you've tapped on Home
 // Your scores for the round you're playing, kept on this phone: { hole number: strokes }
 const saved = (name, empty) => JSON.parse(localStorage.getItem(name)) ?? empty;
 let scores = saved("scores", {});
@@ -353,13 +390,19 @@ const atCourse = () => me && isAt(me.pt, course);
 
 // Asks for the course's weather, so your own location is never sent.
 async function getWeather() {
+  const at = course;
   try {
-    const [lat, lon] = course.holes[0].line[0];
-    const { current: c } = await (await get(`https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(3)}&longitude=${lon.toFixed(3)}`
-      + "&current=temperature_2m,wind_speed_10m,wind_direction_10m&wind_speed_unit=mph&timeformat=unixtime")).json();
-    weather = { mph: c.wind_speed_10m, from: c.wind_direction_10m, temp: c.temperature_2m, time: c.time * 1000 };
+    const [lat, lon] = at.holes[0].line[0];
+    const { current: c, hourly: h, daily: d } = await (await get(`https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(3)}&longitude=${lon.toFixed(3)}`
+      + "&current=temperature_2m,wind_speed_10m,wind_direction_10m&hourly=temperature_2m,precipitation_probability,wind_gusts_10m,weather_code"
+      + "&daily=sunrise,sunset&forecast_days=2&timezone=Europe%2FLondon&wind_speed_unit=mph&timeformat=unixtime")).json();
+    if (at === course) weather = { mph: c.wind_speed_10m, from: c.wind_direction_10m, temp: c.temperature_2m, time: c.time * 1000 };
+    // Kept on the phone, so there's still a forecast when there's no signal.
+    localStorage.setItem("forecast " + at.id, JSON.stringify({ got: Date.now(), sun: d.sunrise.map((t, i) => ({ rise: t * 1000, set: d.sunset[i] * 1000 })),
+      hours: h.time.map((t, i) => ({ t: t * 1000, temp: h.temperature_2m[i], rain: h.precipitation_probability[i] ?? 0, gust: h.wind_gusts_10m[i], code: h.weather_code[i] })) }));
   } catch {} // no signal: keep the last weather until it's an hour old
   draw();
+  drawWeather();
 }
 
 const ll = ([lat, lng]) => ({ lat, lng });
@@ -652,6 +695,10 @@ function drawRound() {
   const locked = live || all.holes, playing = locked || localStorage.getItem("started");
   drawTogether(playing);
   $("now").hidden = false;
+  $("now").classList.toggle("photo", !playing);
+  $("photoCredit").hidden = !!playing;
+  if ($("nowPhoto").getAttribute("src") !== course.photo) $("nowPhoto").src = course.photo;
+  drawWeather();
   $("nowAt").textContent = course.name;
   $("nowScore").textContent = myTees + " tees" + (playing ? ". " + (all.holes ? summary(all) : "No scores yet") : "");
   $("resume").textContent = playing ? "Continue round" : "Play";
@@ -663,6 +710,40 @@ function drawRound() {
   drawCourses(index, locked, playing);
   $("rows").innerHTML = live ? groupTable(live.cards, true) : table(card, scores, true);
 }
+const SKY = {
+  Sunny: ["#c98a00", "M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10zM11 1h2v4h-2zM11 19h2v4h-2zM1 11h4v2H1zM19 11h4v2h-4zM4.2 5.6l1.4-1.4 2.1 2.1-1.4 1.4zM16.3 17.7l1.4-1.4 2.1 2.1-1.4 1.4zM18.4 4.2l1.4 1.4-2.1 2.1-1.4-1.4zM6.3 16.3l1.4 1.4-2.1 2.1-1.4-1.4z"],
+  Cloudy: ["#6b786d", "M7 19a5 5 0 0 1-.6-9.960A6.500 6.500 0 0 1 19 10.600 4.300 4.300 0 0 1 18.500 19z"],
+  Rain: ["#2563c9", "M7 15a5 5 0 0 1-.6-9.960A6.500 6.500 0 0 1 19 6.600 4.300 4.300 0 0 1 18.500 15zM7 17h2l-1 5H6zM12 17h2l-1 5h-2zM17 17h2l-1 5h-2z"],
+  Snow: ["#4f8fd0", "M7 15a5 5 0 0 1-.6-9.960A6.500 6.500 0 0 1 19 6.600 4.300 4.300 0 0 1 18.500 15zM6 17h3v3H6zM11 19h3v3h-3zM16 17h3v3h-3z"] };
+const skyIcon = (name, colour = SKY[name][0]) => `<svg viewBox="0 0 24 24" aria-hidden="true" style="color: ${colour}"><path d="${SKY[name][1]}"/></svg>`;
+// 3:50pm, or 4pm on the hour.
+const clock = t => new Date(t).toLocaleTimeString("en-GB", { hour: "numeric", minute: "2-digit", hourCycle: "h12" }).replace(":00", "").replace(/\s/g, "").toLowerCase();
+const degrees = h => Math.round(h.temp) + "°";
+// Home: before a round, what the weather means for the time you tee off. During one, the next few hours in a line.
+function drawWeather() {
+  const now = Date.now(), forecast = saved("forecast " + course.id, null), { day, hours } = forecast ? teeTimes(forecast, now) : { hours: [] };
+  const chosen = hours.find(h => h.t === teeOff) ?? hours.find(h => new Date(h.t).getHours() >= 9) ?? hours[0];
+  const plan = chosen && roundWeather(forecast, day, chosen.t, now), next = day && roundWeather(forecast, day, now, now);
+  $("plan").hidden = !plan;
+  $("ahead").textContent = next ? `${degrees(next.out[0])}, ${next.wet ? next.wet.sky.toLowerCase() + (next.wet.hole ? " from " + clock(next.wet.t) : " likely now")
+    : next.maybe ? next.maybe.rain + "% chance of rain" : "dry for the next few hours"}.${now > day.rise ? ` Gets dark after ${clock(day.set)}.` : ""}` : "";
+  $("forecastAge").textContent = day && now - forecast.got > 3600e3 ? `, from ${new Date(forecast.got).toLocaleDateString("en-GB", { weekday: "short" })} ${clock(forecast.got)}` : "";
+  $("nowTemp").innerHTML = plan ? degrees(chosen) + skyIcon(sky(chosen), "#fff") : "";
+  if (!plan) return $("verdict").textContent = "";
+  const { wet, maybe, late } = plan, about = p => p.hole ? "from about hole " + p.hole : "from the start", rain = wet ? `${wet.sky} ${about(wet)}` : "";
+  const text = late ? `It gets dark at about hole ${plan.darkHole}.${rain && " " + rain + "."}`
+    : `${maybe ? `${maybe.rain}% chance of rain ${about(maybe)}. ` : ""}Done by about ${clock(Math.round(plan.end / 1800e3) * 1800e3)}.`;
+  $("verdict").innerHTML = `<b>${late ? "Too late for 18 holes" : rain || (maybe ? "Mostly dry" : "Dry all the way round")}</b>${text}`;
+  $("teeTitle").textContent = "Tap when you’ll tee off" + (new Date(day.set).getDate() === new Date(now).getDate() ? "" : " tomorrow");
+  const list = hours.map(h => `<button data-t="${h.t}" aria-label="${clock(h.t)}, ${degrees(h)}, ${sky(h)}"><span>${clock(h.t)}</span>${skyIcon(sky(h))}${degrees(h)}</button>`).join("");
+  if ($("tee").dataset.list !== list) { $("tee").innerHTML = list; $("tee").dataset.list = list; } // only when it's changed, so it stays where you slid it
+  for (const b of $("tee").children) {
+    b.setAttribute("aria-pressed", +b.dataset.t === chosen.t);
+    b.classList.toggle("out", plan.out.some(h => h.t === +b.dataset.t));
+  }
+  $("roundFacts").innerHTML = [[plan.rain + "%", "chance of rain"], [plan.gust + " mph", "strongest gust"], [clock(day.set), "sunset"]].map(([v, name]) => `<span><b>${v}</b>${name}</span>`).join("");
+}
+$("tee").onclick = e => { const b = e.target.closest("button"); if (b) { teeOff = +b.dataset.t; drawWeather(); } };
 // Every course has a card. The one you've picked is open, and stays picked once a round has scores.
 function drawCourses(index, locked, playing) {
   $("locked").hidden = !locked;
