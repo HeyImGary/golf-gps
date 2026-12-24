@@ -100,13 +100,14 @@ ol:empty { display: none; }
 #account p { font-size: 13px; color: var(--soft); }
 #index { font-size: 34px; font-weight: 700; line-height: 1.1; }
 #index:empty { display: none; }
-#clubs { list-style: none; padding: 0; }
+#clubs { list-style: none; padding: 0; margin: 0; }
 #clubs li + li { border-top: 1px solid var(--line); }
 #clubs span { flex: 1; }
-dialog #clubForm { flex-wrap: wrap; justify-content: flex-start; margin: 4px 0 8px; }
+.page #clubForm { flex-wrap: wrap; justify-content: flex-start; margin: 4px 0 8px; }
 .page #openClubs { display: flex; align-items: center; justify-content: space-between; width: 100%; background: #fff; color: inherit; border-radius: 14px; }
 #openClubs > * { margin: 0; }
 #openClubs span { font-weight: 400; }
+#bagTitle { outline: 0; }
 summary { cursor: pointer; }
 #addClub summary { color: var(--green); font-weight: 600; padding: 10px 0; }
 #past details + details { border-top: 1px solid var(--line); }
@@ -167,13 +168,6 @@ tr.sub td { font-weight: 700; background: var(--tint); }
   <div class="scroll"><table id="rows"></table></div>
   <button class="go" data-do="finish">Finish and save round</button>
 </dialog>
-<dialog id="bag" aria-labelledby="bagTitle">
-  <form method="dialog"><h2 id="bagTitle">My clubs</h2><button class="plain">Close</button></form>
-    <details id="addClub"><summary>Add or change a club</summary><small>Carry is how far the ball flies before it lands.</small>
-    <form id="clubForm"><label>Club <select id="clubName"></select></label>
-      <label>Carry <input id="carry" type="number" inputmode="numeric" min="1" max="400" required> yards</label><button>Save club</button></form></details>
-  <ul id="clubs"></ul>
-</dialog>
 <main id="home" class="page">
   <h1 id="hello">Welcome</h1>
   <section class="box">
@@ -192,6 +186,16 @@ tr.sub td { font-weight: 700; background: var(--tint); }
     <small>A guide, not official. Only full 18-hole rounds count.</small></section>
   <button id="openClubs" class="box"><h2>My clubs</h2><span id="clubCount" class="soft"></span></button>
   <section class="box"><h2>Past rounds</h2><div id="past"></div></section>
+</main>
+<main id="bag" class="page" hidden>
+  <button id="closeClubs" class="plain">‹ Profile</button>
+  <h1 id="bagTitle" tabindex="-1">My clubs</h1>
+  <section class="box">
+    <details id="addClub"><summary>Add or change a club</summary><small>Carry is how far the ball flies before it lands.</small>
+    <form id="clubForm"><label>Club <select id="clubName"></select></label>
+      <label>Carry <input id="carry" type="number" inputmode="numeric" min="1" max="400" required> yards</label><button>Save club</button></form></details>
+  </section>
+  <section class="box"><ul id="clubs"></ul></section>
 </main>
 <nav aria-label="Main">
   <button data-tab="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 12h3v9h5v-6h4v6h5v-9h3z"/></svg>Home</button>
@@ -385,6 +389,7 @@ let courseOpened = false;
 function go(tab) {
   $("home").hidden = tab !== "home";
   $("profile").hidden = tab !== "profile";
+  $("bag").hidden = true;
   $("course").inert = tab !== "course";
   for (const b of document.querySelectorAll("nav button")) b.toggleAttribute("aria-current", b.dataset.tab === tab);
   if (tab === "course" && !courseOpened) { courseOpened = true; openCourse(); }
@@ -530,7 +535,9 @@ $("clubForm").onsubmit = e => {
   refresh();
 };
 $("clubs").onclick = e => { const name = e.target.dataset.club; if (name) { online.setClub(name, null); refresh(); } };
-$("openClubs").onclick = () => $("bag").showModal();
+// My clubs is a screen inside Profile, so the Profile button stays lit and takes you back.
+$("openClubs").onclick = () => { $("profile").hidden = true; $("bag").hidden = false; $("bag").scrollTop = 0; $("bagTitle").focus(); };
+$("closeClubs").onclick = () => { go("profile"); $("openClubs").focus(); };
 $("play").onclick = () => go("course");
 async function signIn() {
   const { error } = await online.signIn();
