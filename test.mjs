@@ -53,4 +53,7 @@ for (const h of holes) {
   const d = greenYards(h.line[0], h.green);
   assert.ok(d.front < d.middle && d.middle < d.back && d.back - d.front < 70, `hole ${h.n}`);
 }
+// The icons on the photo are nothing without their styles.
+const page = readFileSync(new URL("./index.html", import.meta.url), "utf8"), css = page.slice(0, page.indexOf("</style>"));
+for (const name of ["dot", "me", "tee", "flag", "target", "dist"]) assert.match(css, new RegExp(`\\.${name}\\b[^{]*{`), name);
 console.log("All good");

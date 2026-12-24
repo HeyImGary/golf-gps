@@ -1,62 +1,129 @@
-// Login and saved rounds. The app works without this: finished rounds wait on the phone until they can be sent.
+// Login, saved rounds and rounds played together. The app works without this: scores wait on the phone until they can be sent.
 // supabase.js is the official @supabase/supabase-js 2.121.0, kept here so the app still opens with no signal.
 // This key is meant to be public. The database rules (supabase/migrations) decide who can see what.
 const client = window.supabase?.createClient("https://czmlzkigzgcrdfbsujln.supabase.co",
   "sb_publishable_lFFOT5zpctfwzyWhUp5mCA_PgFAwdP4", { auth: { flowType: "pkce" } });
 
-const read = name => JSON.parse(localStorage.getItem(name)) ?? [];
-const write = (name, list) => localStorage.setItem(name, JSON.stringify(list));
-// "rounds" are waiting to be sent. "savedRounds" is this phone's copy of the ones already online.
-export let user = null;
-export const waiting = () => read("rounds");
-export function pastRounds() {
-  const online = read("savedRounds"), ids = new Set(online.map(r => r.id));
-  return [...online, ...waiting().filter(r => !ids.has(r.id)).map(r => ({ ...r, waiting: true }))].sort((a, b) => b.date - a.date);
-}
-export const keep = round => write("rounds", [{ id: crypto.randomUUID(), ...round }, ...waiting()]);
+const read = (name, empty) => JSON.parse(localStorage.getItem(name)) ?? empty;
+const write = (name, value) => localStorage.setItem(name, JSON.stringify(value));
+// Kept on the phone:
+//   rounds  finished rounds played alone, waiting to be sent
+//   edits   scores in a shared round waiting to be sent: { "card id:hole": { strokes, at } }
+//   cards   a copy of every card you can see online: yours, and those of people you've played with
+//   me      your user id, so a shared round still shows when there's no signal to check your login
+export let user = null, ready = false;
+let changed = () => {}, channel, watching;
 
+export const waiting = () => read("rounds", []);
+const mine = c => c.user_id === read("me", null);
+function cards() {
+  const edits = read("edits", {});
+  return read("cards", []).map(c => {
+    const scores = { ...c.scores };
+    for (const [key, { strokes }] of Object.entries(edits)) {
+      const [id, hole] = key.split(":");
+      if (id === c.id) if (strokes) scores[hole] = strokes; else delete scores[hole];
+    }
+    return { ...c, scores };
+  });
+}
+const others = (all, card) => card.game_id ? all.filter(c => c.game_id === card.game_id && c.id !== card.id) : [];
+
+// The shared round you're in now, or null.
+export function live() {
+  const all = cards(), card = all.find(c => mine(c) && c.game_id && !c.finished);
+  return card ? { mine: card, code: card.code, cards: [card, ...others(all, card).sort((a, b) => a.name.localeCompare(b.name))] } : null;
+}
+export function pastRounds() {
+  const all = cards(), done = all.filter(c => mine(c) && c.finished), ids = new Set(done.map(r => r.id));
+  return [...done.map(r => ({ ...r, others: others(all, r) })),
+    ...waiting().filter(r => !ids.has(r.id)).map(r => ({ ...r, others: [], waiting: true }))].sort((a, b) => b.date - a.date);
+}
+
+const check = ({ data, error }) => { if (error) throw error; return data; };
 async function send() {
-  const me = user?.id;
-  if (!me) return;
+  if (!client) return;
+  const { data: { session } } = await client.auth.getSession();
+  user = session?.user ?? null;
+  if (!user) return;
+  const me = user.id;
+
   const rounds = waiting().map(r => ({ id: crypto.randomUUID(), ...r })); // rounds from before logins had no id
   if (rounds.length) {
     write("rounds", rounds);
-    const { error } = await client.from("rounds").upsert(
+    check(await client.from("rounds").upsert(
       rounds.map(r => ({ id: r.id, played_at: new Date(r.date).toISOString(), tees: r.tees, scores: r.scores })),
-      { onConflict: "id", ignoreDuplicates: true });
-    if (error) throw error;
+      { onConflict: "id", ignoreDuplicates: true }));
   }
-  const { data, error } = await client.from("rounds").select("id, played_at, tees, scores").order("played_at", { ascending: false });
-  if (error) throw error;
+  for (const [key, edit] of Object.entries(read("edits", {}))) {
+    const [card, hole] = key.split(":");
+    const { error } = await client.rpc("set_score", { card, hole: +hole, strokes: edit.strokes, age_ms: Date.now() - edit.at });
+    if (error && error.code !== "P0001") throw error; // P0001 is our own "no": that card is finished, so drop it
+    const edits = read("edits", {});
+    if (edits[key]?.at === edit.at) { delete edits[key]; write("edits", edits); } // unless it was changed again meanwhile
+  }
+  // shortcut: the server gives 1,000 cards at most, load in pages if anyone ever gets near that
+  const rows = check(await client.from("rounds").select("id, user_id, name, played_at, tees, scores, entered, finished, game_id, games(code)")
+    .order("played_at", { ascending: false }));
   if (user?.id !== me) return;
-  write("savedRounds", data.map(r => ({ id: r.id, date: Date.parse(r.played_at), tees: r.tees, scores: r.scores })));
-  const online = new Set(data.map(r => r.id)); // only let go of a round once we've seen it come back
+  write("me", me);
+  write("cards", rows.map(({ played_at, games, ...r }) => ({ ...r, date: Date.parse(played_at), code: games?.code })));
+  const online = new Set(rows.map(r => r.id)); // only let go of a round once we've seen it come back
   write("rounds", waiting().filter(r => !online.has(r.id)));
+  watch(live()?.mine.game_id);
 }
-let queue = Promise.resolve(true);
-// One at a time. Gives true if everything is up to date.
-export const sync = () => queue = queue.then(send).then(() => true, e => { console.warn("Rounds not sent yet:", e.message); return false; });
+// Hear about it when anyone in the round changes a score.
+function watch(game) {
+  if (game === watching) return;
+  if (channel) client.removeChannel(channel);
+  watching = game;
+  channel = game && client.channel("game-" + game)
+    .on("postgres_changes", { event: "*", schema: "public", table: "rounds", filter: "game_id=eq." + game }, () => sync())
+    .subscribe(status => { if (status === "SUBSCRIBED") sync(); }); // also catches up after losing signal
+}
+let queue = Promise.resolve(), next = null;
+// One at a time, and calls that arrive while one is waiting share it. Gives true if everything is up to date.
+export const sync = () => next ??= queue = queue.then(() => { next = null; return send(); })
+  .then(() => true, e => { console.warn("Not up to date yet:", e.message); return false; })
+  .then(ok => { changed(); return ok; });
 
+export const keep = round => write("rounds", [{ id: crypto.randomUUID(), ...round }, ...waiting()]);
+export function setScore(card, hole, strokes) {
+  write("edits", { ...read("edits", {}), [`${card}:${hole}`]: { strokes, at: Date.now() } });
+  sync();
+}
+// These need signal, and throw if it doesn't work.
+export async function startGame(tees, scores) { check(await client.rpc("start_game", { tees, scores })); await sync(); }
+export async function joinGame(code, tees, scores) { check(await client.rpc("join_game", { code, tees, scores })); await sync(); }
+export async function setTees(tees) { check(await client.from("rounds").update({ tees }).eq("id", live().mine.id)); await sync(); }
+export async function finishGame() {
+  if (!await sync() || Object.keys(read("edits", {})).length) throw Error("Scores not sent yet");
+  check(await client.from("rounds").update({ finished: true }).eq("id", live().mine.id));
+  await sync();
+}
 export async function remove(round) {
-  if (!round.waiting) {
-    const { error } = await client.from("rounds").delete().eq("id", round.id);
-    if (error) throw error;
-  }
-  for (const name of ["rounds", "savedRounds"]) write(name, read(name).filter(r => r.id !== round.id));
+  if (!round.waiting) check(await client.from("rounds").delete().eq("id", round.id));
+  write("rounds", waiting().filter(r => r.id !== round.id));
+  write("cards", read("cards", []).filter(r => r.id !== round.id));
+  await sync();
 }
 
 export const signIn = () => client.auth.signInWithOAuth({ provider: "google", options: { redirectTo: location.origin + location.pathname } });
 export async function signOut() {
   await client.auth.signOut({ scope: "local" });
-  localStorage.removeItem("savedRounds");
+  watch();
+  for (const name of ["cards", "edits", "me"]) localStorage.removeItem(name);
+  changed();
 }
 
-export function start(changed) {
-  const update = () => sync().then(changed);
+export function start(callback) {
+  changed = callback;
+  changed();
   client?.auth.onAuthStateChange((event, session) => {
     user = session?.user ?? null;
-    changed();
-    if (event === "INITIAL_SESSION" || event === "SIGNED_IN") setTimeout(update); // Supabase must finish this callback first
+    ready = true;
+    if (event !== "SIGNED_OUT") setTimeout(sync); // Supabase must finish this callback first
   });
-  addEventListener("online", update);
+  addEventListener("online", sync);
+  addEventListener("visibilitychange", () => { if (!document.hidden) sync(); });
 }
