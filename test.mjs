@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { greenYards, middleOf, nearestHole, bearing, halfway, heightAt, playsLike, suggestClub, yards } from "./geo.js";
 const near = (a, b, tol) => assert.ok(Math.abs(a - b) < tol, `${a} is not close to ${b}`);
-import { total, toParText, courseHandicap, shotsOn, points, handicaps, roundStats } from "./score.js";
+import { scoreName, total, toParText, courseHandicap, shotsOn, points, handicaps, roundStats } from "./score.js";
 import { teeTimes, sky, roundWeather } from "./weather.js";
 import { COURSES } from "./courses.js";
 const read = f => JSON.parse(readFileSync(new URL(f, import.meta.url)));
@@ -125,6 +125,10 @@ const st = roundStats([over(9, 1), { ...over(20, 2), stats: { 2: { fairway: fals
 assert.deepEqual([st.full, st.average, st.best.toPar, st.putts, st.puttHoles, st.hit, st.fairways], [2, 14.5, 9, 4, 2, 1, 2]);
 assert.deepEqual([st.holes["west-end"][0], st.holes["west-end"].length], [{ hole: 1, average: 2 }, 18]); // 1, 2 and 3 over
 assert.deepEqual([roundStats([], all).best, roundStats([], all).average], [null, null]);
+
+const names = par => Array.from({ length: 9 }, (_, i) => scoreName(i + 1, par)).join();
+assert.equal(names(3), "Hole in one,Birdie,Par,Bogey,Double bogey,Triple bogey,,,");
+assert.equal(names(5), "Hole in one,Albatross,Eagle,Birdie,Par,Bogey,Double bogey,Triple bogey,");
 
 // The weather for a round: light from 8:24am to 3:50pm, rain from 1pm.
 const at = (h, m = 0, d = 25) => new Date(2026, 11, d, h, m).getTime();
