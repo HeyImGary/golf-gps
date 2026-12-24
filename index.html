@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>West End Golf</title>
+<link rel="icon" href="data:,">
+<style>
+* { box-sizing: border-box; }
+body { margin: 0; height: 100dvh; position: relative; overflow: hidden; background: #26351f; color: #fff;
+  font: 16px/1.25 Verdana, system-ui, sans-serif; }
+#map { position: absolute; inset: 0; width: 100%; height: 100%; }
+header, #yards, footer { position: absolute; }
+header, #yards, #msg, #find, #reset, #open, #score { background: rgb(15 20 15 / .82); border-radius: 16px; }
+header p { font-size: 14px; }
+header { top: max(10px, env(safe-area-inset-top)); left: 10px; right: 10px; max-width: 480px; margin: auto;
+  display: flex; align-items: center; justify-content: space-between; text-align: center; }
+h1 { font-size: 22px; margin: 0; }
+p { margin: 0; }
+button { font: inherit; font-weight: bold; min-width: 56px; min-height: 52px; border: 0; background: none; color: #fff; }
+button:focus-visible { outline: 3px solid #fbbf24; border-radius: 16px; }
+#yards { left: 10px; top: 50%; transform: translateY(-50%); width: 84px; padding: 10px 0; text-align: center; font-size: 13px; }
+#yards b { display: block; font-size: 24px; line-height: 1.1; }
+#yards div + div { margin-top: 12px; }
+#yards .main b { font-size: 38px; }
+#playing { border-top: 1px solid #889; padding-top: 10px; color: #fde047; }
+#playing b { font-size: 34px; }
+#slope, #wind { color: #fff; margin-top: 6px; }
+#arrow { display: inline-block; font-size: 24px; font-weight: bold; }
+#arrow[hidden] { display: none; }
+/* Kept clear of the Google logo and terms along the bottom edge. */
+footer { bottom: calc(26px + env(safe-area-inset-bottom)); left: 10px; right: 10px; display: flex; flex-direction: column;
+  align-items: center; gap: 8px; text-align: center; pointer-events: none; }
+footer > * { pointer-events: auto; }
+#msg { padding: 6px 14px; font-size: 14px; }
+#msg.warn { background: #fef3c7; color: #10240f; font-weight: bold; }
+#reset { padding: 0 16px; }
+#bar { display: flex; gap: 8px; width: 100%; max-width: 480px; }
+#find, #open { flex: 1; min-width: 0; padding: 0 4px; }
+#score { display: flex; align-items: center; }
+#score button { font-size: 28px; }
+#score p { width: 56px; font-size: 12px; }
+#strokes { display: block; font-size: 26px; line-height: 1.1; }
+dialog { width: min(480px, 100vw - 20px); max-height: calc(100dvh - 20px); border: 0; border-radius: 16px; padding: 14px;
+  background: #fff; color: #10240f; }
+dialog form { display: flex; justify-content: space-between; align-items: center; }
+dialog h2 { font-size: 20px; margin: 8px 0; }
+select { font: inherit; min-height: 44px; padding: 0 8px; border-radius: 10px; }
+dialog button { background: #14532d; border-radius: 12px; padding: 0 16px; }
+dialog button:disabled { opacity: .45; }
+#sum { font-size: 18px; font-weight: bold; margin: 6px 0 10px; }
+table { width: 100%; border-collapse: collapse; text-align: center; margin-bottom: 14px; }
+td, th { border-bottom: 1px solid #d4dbd2; padding: 3px 2px; font-size: 15px; }
+td button { min-height: 40px; min-width: 44px; padding: 0; }
+tr.sub td { font-weight: bold; background: #eef4ec; padding: 9px 2px; }
+#past { padding: 0; list-style: none; }
+#past li { padding: 8px 0; border-bottom: 1px solid #d4dbd2; }
+#credit a { color: inherit; }
+#credit { font-size: 10px; color: #fff; background: rgb(0 0 0 / .6); padding: 1px 6px; }
+.dot, .target { transform: translateY(50%); border: 3px solid #fff; border-radius: 50%; box-shadow: 0 0 4px #000; }
+.dot { width: 16px; height: 16px; pointer-events: none; }
+/* Big enough to grab with a thumb. The tee sits on its middle, the flag on the foot of its pole. */
+.tee, .flag { width: 48px; height: 48px; filter: drop-shadow(0 0 2px #000); }
+.tee { transform: translateY(50%); }
+.tee svg, .flag svg { display: block; width: 100%; height: 100%; }
+.me { width: 20px; height: 20px; background: #2563eb; }
+.target { width: 44px; height: 44px; background: radial-gradient(#fff 3px, transparent 4px); }
+.dist { transform: translate(32px, 50%); font: bold 20px Verdana, sans-serif; color: #fff; pointer-events: none;
+  text-shadow: 0 0 4px #000, 0 0 4px #000, 0 0 2px #000; }
+</style>
+</head>
+<body>
+<div id="map" aria-label="Aerial photo of the hole. Tap to measure to a spot."></div>
+<header>
+  <button id="prev" aria-label="Previous hole">◀</button>
+  <div><h1 id="title">Loading</h1><p id="card"></p><p id="length"></p></div>
+  <button id="next" aria-label="Next hole">▶</button>
+</header>
+<section id="yards" aria-label="Yards to the green">
+  <div><b id="back">–</b>Back</div>
+  <div class="main"><b id="middle">–</b>Middle</div>
+  <div><b id="front">–</b>Front</div>
+  <div id="playing" hidden><b id="plays"></b>Playing
+    <p id="slope"></p>
+    <p id="wind"><span id="arrow" aria-hidden="true">↑</span> <span id="mph"></span></p></div>
+</section>
+<footer>
+  <button id="reset" hidden>Reset tee and green</button>
+  <p id="msg">Looking for GPS…</p>
+  <div id="bar">
+    <button id="find" aria-label="Find my hole">Find hole</button>
+    <div id="score" role="group" aria-label="My score">
+      <button id="less" aria-label="One less">−</button>
+      <p aria-live="polite"><b id="strokes">–</b><span id="vs">Score</span></p>
+      <button id="more" aria-label="One more">+</button>
+    </div>
+    <button id="open">Card</button>
+  </div>
+  <span id="credit">Course <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>. <a href="https://open-meteo.com/">Weather by Open-Meteo</a>. Heights © Environment Agency</span>
+</footer>
+<dialog id="round" aria-labelledby="roundTitle">
+  <form method="dialog"><h2 id="roundTitle">My round</h2><button>Close</button></form>
+  <label>Tees <select id="tees"></select></label>
+  <p id="sum"></p>
+  <table><thead><tr><th>Hole</th><th>Par</th><th>SI</th><th>Yards</th><th>Score</th><th>+/−</th></tr></thead><tbody id="rows"></tbody></table>
+  <button id="finish">Finish and save round</button>
+  <h2>Past rounds</h2>
+  <ul id="past"></ul>
+</dialog>
+<script type="module">
+import { total, toParText } from "./score.js";
+import { toXY, fromXY, yards, greenYards, middleOf, nearestHole, yardsToLine, bearing, halfway, heightAt, playsLike } from "./geo.js";
+const $ = id => document.getElementById(id);
+const get = async f => { const r = await fetch(f); if (!r.ok) throw Error(f); return r; };
+let course, cards, card, key, heights, hole, me = null, gpsMsg = "Looking for GPS…", found = false;
+let target = null, map, marks, weather = null, heading = 0;
+// Your scores, kept on this phone: { hole number: strokes }, and finished rounds, newest first.
+const saved = (name, empty) => JSON.parse(localStorage.getItem(name)) ?? empty;
+let scores = saved("scores", {}), rounds = saved("rounds", []);
+// Tees and greens you've dragged, kept on this phone: { hole number: { tee: [lat, lon], green: [lat moved, lon moved] } }
+const moves = saved("moves", {});
+
+// Puts a hole's tee and green where you dragged them, or back on the map's own spots.
+function place(h) {
+  h.mapped ??= { line: h.line, green: h.green };
+  const { tee, green: [dy, dx] = [0, 0] } = moves[h.n] ?? {}, shift = ([y, x]) => [y + dy, x + dx];
+  h.line = [tee ?? h.mapped.line[0], ...h.mapped.line.slice(1, -1), shift(h.mapped.line.at(-1))];
+  h.green = h.mapped.green.map(shift);
+}
+function move(change) {
+  if (change) moves[hole.n] = { ...moves[hole.n], ...change }; else delete moves[hole.n];
+  localStorage.setItem("moves", JSON.stringify(moves));
+  place(hole);
+  draw();
+}
+
+const atCourse = () => me && yardsToLine(me.pt, nearestHole(me.pt, course.holes).line) < 400;
+
+// Asks for the course's weather, so your own location is never sent.
+async function getWeather() {
+  try {
+    const [lat, lon] = course.holes[0].line[0];
+    const { current: c } = await (await get(`https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(3)}&longitude=${lon.toFixed(3)}`
+      + "&current=temperature_2m,wind_speed_10m,wind_direction_10m&wind_speed_unit=mph&timeformat=unixtime")).json();
+    weather = { mph: c.wind_speed_10m, from: c.wind_direction_10m, temp: c.temperature_2m, time: c.time * 1000 };
+  } catch {} // no signal: keep the last weather until it's an hour old
+  draw();
+}
+
+const ll = ([lat, lng]) => ({ lat, lng });
+const between = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+
+function startMap() {
+  map = new google.maps.Map($("map"), {
+    mapId: "DEMO_MAP_ID", mapTypeId: "satellite", renderingType: "VECTOR", isFractionalZoomEnabled: true,
+    center: ll(hole.line[0]), zoom: 17, disableDefaultUI: true, keyboardShortcuts: false, clickableIcons: false,
+    gestureHandling: "greedy", tiltInteractionEnabled: false, headingInteractionEnabled: false,
+  });
+  const pin = (cls, extra) => {
+    const content = document.createElement("div");
+    content.className = cls;
+    return new google.maps.marker.AdvancedMarkerElement({ content, ...extra });
+  };
+  marks = { tee: pin("tee", { gmpDraggable: true, title: "Tee. Drag to move." }), end: pin("flag", { gmpDraggable: true, title: "Green. Drag to move." }), me: pin("dot me"), target: pin("target", { gmpDraggable: true }), toTarget: pin("dist"), toGreen: pin("dist") };
+  marks.tee.content.innerHTML = `<svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="15" fill="#14532d" stroke="#fff" stroke-width="2.5"/>
+    <circle cx="24" cy="18" r="5" fill="#fff"/><path d="M18 24h12l-4.5 3L24 35l-1.5-8z" fill="#fbbf24"/></svg>`;
+  marks.end.content.innerHTML = `<svg viewBox="0 0 48 48"><path d="M24 46V8" stroke="#fff" stroke-width="3"/>
+    <path d="M25 8l17 7-17 7z" fill="#dc2626" stroke="#fff"/><circle cx="24" cy="45" r="3" fill="#fff"/></svg>`;
+  const at = e => [e.latLng.lat(), e.latLng.lng()];
+  marks.tee.addListener("drag", e => move({ tee: at(e) }));
+  marks.end.addListener("drag", e => {
+    const p = at(e), m = middleOf(hole.mapped.green);
+    move({ green: [p[0] - m[0], p[1] - m[1]] });
+  });
+  const aim = e => { target = at(e); draw(); };
+  map.addListener("click", aim);
+  marks.target.addListener("drag", aim);
+  frame();
+  draw();
+}
+
+// Turn and zoom the photo so the hole plays up the screen, clear of the panels.
+function frame() {
+  heading = bearing(hole.line[0], middleOf(hole.green));
+  if (!map) return;
+  const { line, green } = hole, tee = line[0], [ex, ey] = toXY(middleOf(green), tee), len = Math.hypot(ex, ey);
+  const box = [...line, ...green].map(p => { const [x, y] = toXY(p, tee); return [(x * ey - y * ex) / len, (x * ex + y * ey) / len]; });
+  const us = box.map(p => p[0]), vs = box.map(p => p[1]), side = 100, top = 115, bottom = 205;
+  const u1 = Math.min(...us), u2 = Math.max(...us), v1 = Math.min(...vs), v2 = Math.max(...vs);
+  const scale = Math.max((u2 - u1) / Math.max(100, $("map").clientWidth - 2 * side),
+    (v2 - v1) / Math.max(100, $("map").clientHeight - top - bottom)); // yards per screen pixel
+  const u = (u1 + u2) / 2, v = (v1 + v2 - (bottom - top) * scale) / 2;
+  map.moveCamera({ center: ll(fromXY([(u * ey + v * ex) / len, (v * ey - u * ex) / len], tee)), tilt: 0,
+    heading: (heading + 360) % 360,
+    zoom: Math.min(20, Math.log2(156543.034 * Math.cos(tee[0] * Math.PI / 180) / (scale * 0.9144))) });
+}
+
+function draw() {
+  const { n, line, green } = hole, c = card[n - 1], tee = line[0], end = middleOf(green), here = atCourse();
+  const from = here ? me.pt : tee, d = greenYards(from, green);
+  $("title").textContent = "Hole " + n;
+  $("card").textContent = `Par ${c.par} · SI ${c.si}`;
+  $("strokes").textContent = scores[n] ?? "–";
+  $("vs").textContent = scores[n] ? toParText(scores[n] - c.par) : "Score";
+  $("length").textContent = `${Math.round(yards(tee, end))} yards from the tee`;
+  $("reset").hidden = !moves[n];
+  for (const k of ["front", "middle", "back"]) $(k).textContent = Math.round(d[k]);
+  $("msg").textContent = !me ? gpsMsg + " Yards are from the tee."
+    : !here ? "You're not at the course. Yards are from the tee."
+    : d.onGreen ? "You're on the green." : `GPS is within ${Math.round(me.acc)} yards.`;
+  $("msg").className = !here || me.acc > 15 ? "warn" : "";
+
+  const fresh = weather && Date.now() - weather.time < 3600e3;
+  const climb = (heightAt(end, heights) - heightAt(from, heights)) * 1.09361, rise = climb || 0; // off the survey: no slope
+  $("playing").hidden = d.onGreen;
+  $("plays").textContent = Math.round(playsLike(d.middle, rise, bearing(from, end), fresh ? weather : null));
+  $("slope").textContent = Number.isNaN(climb) ? "Slope not known" : Math.abs(rise * 3) < 0.5 ? "Level" : `${Math.round(Math.abs(rise * 3))} ft ${rise > 0 ? "up" : "down"}`;
+  $("arrow").hidden = !fresh;
+  $("mph").textContent = fresh ? Math.round(weather.mph) + " mph" : "Wind not known";
+  if (fresh) $("arrow").style.transform = `rotate(${weather.from + 180 - heading}deg)`; // the way it blows on the photo
+  if (!map) return; // no signal: the yards still work without the photo
+  const put = (mark, p) => { mark.position = p && ll(p); mark.map = p ? map : null; };
+  // Until you move it, the spot is halfway up the hole, or halfway to the green once you're past that. None for short shots.
+  const mid = halfway(line);
+  const spot = target ?? (d.middle < 50 ? null : yards(from, end) > yards(mid, end) + 20 ? mid : between(from, end));
+  const path = spot ? [from, spot, end] : [from, end];
+  if (String(path) !== marks.path) { // a fresh line each time: Google's turning map can cut a moved line short
+    marks.path = String(path);
+    marks.line?.setMap(null);
+    marks.line = new google.maps.Polyline({ map, path: path.map(ll), strokeColor: "#fff", strokeWeight: 3, clickable: false });
+  }
+  put(marks.tee, tee);
+  put(marks.end, end);
+  put(marks.me, here ? me.pt : null);
+  put(marks.target, spot);
+  put(marks.toTarget, spot && between(from, spot));
+  put(marks.toGreen, spot && between(spot, end));
+  if (spot) {
+    marks.toTarget.content.textContent = Math.round(yards(from, spot));
+    marks.toGreen.content.textContent = Math.round(yards(spot, end));
+  }
+}
+
+// Holes 17 and 18 are 2 and 3 played again, so once you've scored hole 4 or later, you must be on the second go.
+const holeHere = () => {
+  const h = nearestHole(me.pt, course.holes), again = Object.keys(scores).some(n => n >= 4);
+  return again && (h.n === 2 || h.n === 3) ? course.holes[h.n + 14] : h;
+};
+const show = h => { found = true; if (h !== hole) target = null; hole = h; frame(); draw(); };
+$("prev").onclick = () => show(course.holes.at(hole.n - 2));
+$("next").onclick = () => show(course.holes[hole.n % course.holes.length]);
+$("reset").onclick = () => { target = null; move(null); frame(); };
+function setScore(step) {
+  const now = scores[hole.n], next = now ? now + step : card[hole.n - 1].par; // the first tap gives you par
+  if (next > 0) scores[hole.n] = next; else delete scores[hole.n];
+  localStorage.setItem("scores", JSON.stringify(scores));
+  draw();
+}
+$("less").onclick = () => setScore(-1);
+$("more").onclick = () => setScore(1);
+
+const summary = t => `${t.strokes} strokes, ${toParText(t.toPar)}${t.toPar ? "" : " par"}, ${t.holes} ${t.holes === 1 ? "hole" : "holes"}`;
+function drawRound() {
+  const all = total(card, scores);
+  $("sum").textContent = all.holes ? summary(all) : "No scores yet";
+  $("finish").disabled = !all.holes;
+  const row = h => `<tr><td><button data-hole="${h.hole}" aria-label="Go to hole ${h.hole}">${h.hole}</button></td><td>${h.par}</td><td>${h.si}</td>
+    <td>${h.yards}</td><td>${scores[h.hole] ?? "–"}</td><td>${scores[h.hole] ? toParText(scores[h.hole] - h.par) : ""}</td></tr>`;
+  const half = (name, holes) => { const t = total(holes, scores), add = k => holes.reduce((a, h) => a + h[k], 0);
+    return holes.map(row).join("") + `<tr class="sub"><td>${name}</td><td>${add("par")}</td><td></td><td>${add("yards")}</td>
+      <td>${t.strokes || "–"}</td><td>${t.holes ? toParText(t.toPar) : ""}</td></tr>`; };
+  $("rows").innerHTML = half("Out", card.slice(0, 9)) + half("In", card.slice(9));
+  $("past").innerHTML = rounds.map(r => `<li><b>${new Date(r.date).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}</b>, ${r.tees} tees<br>${summary(r)}</li>`).join("")
+    || "<li>None yet</li>";
+}
+$("tees").onchange = e => { card = cards[e.target.value]; localStorage.setItem("tees", e.target.value); drawRound(); draw(); };
+$("open").onclick = () => { drawRound(); $("round").showModal(); };
+$("rows").onclick = e => {
+  const n = e.target.dataset.hole;
+  if (n) { $("round").close(); show(course.holes[n - 1]); }
+};
+$("finish").onclick = () => {
+  const t = total(card, scores);
+  if (!confirm(`Save this round and start a new one?\n${summary(t)}`)) return;
+  rounds = [{ date: Date.now(), tees: $("tees").value, ...t, scores }, ...rounds];
+  localStorage.setItem("rounds", JSON.stringify(rounds)); // saved first, so a failure can't lose the scores
+  scores = {};
+  localStorage.setItem("scores", "{}");
+  drawRound();
+  draw();
+};
+$("find").onclick = () => { if (atCourse()) show(holeHere()); };
+try {
+  [course, cards, heights, key] = await Promise.all([
+    get("course.json").then(r => r.json()), get("scorecard.json").then(r => r.json()), get("heights.json").then(r => r.json()),
+    get("photo-key.txt").then(r => r.text()).then(t => t.trim())]);
+  card = cards[localStorage.getItem("tees")] ?? cards.White;
+  $("tees").innerHTML = Object.keys(cards).map(t => `<option${cards[t] === card ? " selected" : ""}>${t}</option>`).join("");
+  course.holes.forEach(place);
+  hole = course.holes[0];
+  draw();
+  getWeather();
+  setInterval(getWeather, 10 * 60e3);
+  addEventListener("visibilitychange", () => { if (!document.hidden) getWeather(); });
+  addEventListener("resize", frame);
+  window.startMap = startMap;
+  const script = document.createElement("script");
+  script.src = "https://maps.googleapis.com/maps/api/js?v=weekly&loading=async&libraries=marker&callback=startMap"
+    + (key ? "&key=" + encodeURIComponent(key) : "");
+  document.head.append(script);
+  navigator.geolocation.watchPosition(p => {
+    me = { pt: [p.coords.latitude, p.coords.longitude], acc: p.coords.accuracy * 1.09361 };
+    // Pick the hole once only, so it doesn't jump when you hit into the next fairway.
+    if (!found && atCourse()) show(holeHere()); else draw();
+  }, e => {
+    me = null; // never show yards from an old position
+    gpsMsg = e.code === 1 ? "Location is turned off for this page." : "GPS signal lost.";
+    draw();
+  }, { enableHighAccuracy: true, maximumAge: 2000, timeout: 20000 });
+} catch (e) {
+  $("title").textContent = "Couldn't load";
+  $("msg").textContent = "Check your signal and open the page again.";
+}
+navigator.serviceWorker?.register("sw.js");
+</script>
+</body>
+</html>

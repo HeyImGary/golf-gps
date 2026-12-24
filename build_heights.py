@@ -1,0 +1,26 @@
+"""Download ground heights for the course (Environment Agency 1 m lidar, Open Government Licence) into heights.json.
+
+Only needed once: the hills don't move. Needs numpy and pillow. Pass a saved GeoTIFF to skip the download."""
+import io, json, sys, urllib.request
+import numpy as np
+from PIL import Image
+
+S, N, W, E = 53.7247, 53.7333, -1.9126, -1.8984
+CRS = "http://www.opengis.net/def/crs/EPSG/0/4326"
+URL = ("https://environment.data.gov.uk/spatialdata/lidar-composite-digital-terrain-model-dtm-1m/wcs"
+       "?service=WCS&version=2.0.1&request=GetCoverage"
+       "&coverageId=13787b9a-26a4-4775-8523-806d13af58fc__Lidar_Composite_Elevation_DTM_1m"
+       f"&format=image/tiff;application=geotiff&subset=Lat({S - .0002},{N + .0002})&subset=Long({W - .0004},{E + .0004})"
+       f"&subsettingCrs={CRS}&outputCrs={CRS}")
+raw = open(sys.argv[1], "rb").read() if len(sys.argv) > 1 else urllib.request.urlopen(URL, timeout=90).read()
+image = Image.open(io.BytesIO(raw))
+dlon, _, _, lon0, _, dlat, _, lat0 = image.tag_v2[34264][:8]  # where each pixel sits on the ground
+ground = np.array(image)
+
+rows, cols = 100, 100  # about 10 m apart
+lats, lons = np.linspace(S, N, rows), np.linspace(W, E, cols)
+metres = ground[((lats - lat0) / dlat).astype(int)][:, ((lons - lon0) / dlon).astype(int)]
+assert 200 < metres.min() and metres.max() < 400, "Some heights are missing or wrong"
+with open("heights.json", "w") as f:
+    json.dump({"s": S, "n": N, "w": W, "e": E, "metres": [[round(float(m), 1) for m in row] for row in metres]}, f, separators=(",", ":"))
+print("Saved. Heights from", metres.min(), "to", metres.max(), "metres")
