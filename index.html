@@ -72,7 +72,8 @@ footer > * { pointer-events: auto; }
 .me { width: 18px; height: 18px; background: #2563eb; }
 .target { width: 44px; height: 44px; background: radial-gradient(#fff 2px, transparent 3px); }
 .dist { transform: translate(30px, 50%); font: 700 16px system-ui, sans-serif; color: #fff; pointer-events: none;
-  text-shadow: 0 0 4px #000, 0 0 4px #000, 0 0 2px #000; }
+  text-shadow: 0 0 4px #000, 0 0 4px #000, 0 0 2px #000; line-height: 1.1; }
+.dist small { display: block; font-size: 14px; color: #fde047; }
 
 /* Home, Profile and the card */
 .page { overflow-y: auto; background: #f6f8f5; color: var(--ink); padding: max(20px, env(safe-area-inset-top)) max(16px, 50vw - 230px) 20px; }
@@ -318,9 +319,11 @@ function draw() {
   $("msg").hidden = here && !d.onGreen && me.acc <= 15; // nothing to say when it's working well
 
   const fresh = weather && Date.now() - weather.time < 3600e3;
-  const climb = (heightAt(end, course.heights) - heightAt(from, course.heights)) * 1.09361, rise = climb || 0; // off the survey: no slope
+  const climbTo = to => (heightAt(to, course.heights) - heightAt(from, course.heights)) * 1.09361;
+  const playsTo = (to, distance) => Math.round(playsLike(distance, climbTo(to) || 0, bearing(from, to), fresh ? weather : null)); // off the survey: no slope
+  const climb = climbTo(end), rise = climb || 0;
   $("playing").hidden = d.onGreen;
-  const plays = Math.round(playsLike(d.middle, rise, bearing(from, end), fresh ? weather : null));
+  const plays = playsTo(end, d.middle);
   $("plays").textContent = plays;
   $("club").textContent = short(suggestClub(plays, online.clubs()) ?? "");
   $("slope").textContent = Number.isNaN(climb) ? "Slope not known" : Math.abs(rise * 3) < 0.5 ? "Level" : `${Math.round(Math.abs(rise * 3))} ft ${rise > 0 ? "up" : "down"}`;
@@ -345,7 +348,8 @@ function draw() {
   put(marks.toTarget, spot && between(from, spot));
   put(marks.toGreen, spot && between(spot, end));
   if (spot) {
-    marks.toTarget.content.textContent = Math.round(yards(from, spot));
+    const shot = yards(from, spot); // the shot you're about to hit, so it gets a playing number too
+    marks.toTarget.content.innerHTML = `${Math.round(shot)}<small aria-label="playing">${playsTo(spot, shot)}</small>`;
     marks.toGreen.content.textContent = Math.round(yards(spot, end));
   }
 }
