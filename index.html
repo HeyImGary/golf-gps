@@ -460,9 +460,9 @@ function frame() {
   const scale = Math.max((u2 - u1) / Math.max(100, $("map").clientWidth - 2 * side),
     (v2 - v1) / Math.max(100, $("map").clientHeight - top - bottom)); // yards per screen pixel
   const u = (u1 + u2) / 2, v = (v1 + v2 - (bottom - top) * scale) / 2;
-  map.moveCamera({ center: ll(fromXY([(u * ey + v * ex) / len, (v * ey - u * ex) / len], tee)), tilt: 0,
+  onMap(() => map.moveCamera({ center: ll(fromXY([(u * ey + v * ex) / len, (v * ey - u * ex) / len], tee)), tilt: 0,
     heading: (heading + 360) % 360,
-    zoom: Math.min(20, Math.log2(156543.034 * Math.cos(tee[0] * Math.PI / 180) / (scale * 0.9144))) });
+    zoom: Math.min(20, Math.log2(156543.034 * Math.cos(tee[0] * Math.PI / 180) / (scale * 0.9144))) }));
 }
 
 const fresh = () => weather && Date.now() - weather.time < 3600e3;
@@ -510,7 +510,12 @@ function draw() {
   $("arrow").hidden = !fresh();
   $("mph").textContent = fresh() ? Math.round(weather.mph) + " mph" : "Wind not known";
   if (fresh()) $("arrow").style.transform = `rotate(${weather.from + 180 - heading}deg)`; // the way it blows on the photo
-  if (!map) return; // no signal: the yards still work without the photo
+  if (map) onMap(() => drawMap(from, end, d)); // no signal: the yards still work without the photo
+}
+// Google's map can break, like when its daily limit is used up. Scores and yards must carry on without it.
+function onMap(job) { try { job(); } catch (e) { console.warn("Map not drawn:", e); } }
+function drawMap(from, end, d) {
+  const { line } = hole, tee = line[0];
   const put = (mark, p) => { mark.position = p && ll(p); mark.map = p ? map : null; };
   // Until you move it, the spot is halfway up the hole, or halfway to the green once you're past that. None for short shots.
   const mid = halfway(line);
@@ -523,7 +528,7 @@ function draw() {
   }
   put(marks.tee, tee);
   put(marks.end, end);
-  put(marks.me, here ? me.pt : null);
+  put(marks.me, atCourse() ? me.pt : null);
   put(marks.target, spot);
   put(marks.toTarget, spot && between(from, spot));
   put(marks.toGreen, spot && between(spot, end));
