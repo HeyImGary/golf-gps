@@ -15,7 +15,7 @@ button { font: inherit; font-weight: 600; min-width: 44px; min-height: 44px; bor
 button:focus-visible, summary:focus-visible { outline: 3px solid #fbbf24; border-radius: 10px; }
 small { font-size: 13px; color: var(--soft); }
 
-/* Home and Profile lie on top of the course, so the photo keeps its size and place underneath. */
+/* The other tabs lie on top of the course, so the photo keeps its size and place underneath. */
 #course, .page { position: absolute; inset: 0 0 calc(54px + env(safe-area-inset-bottom)); }
 nav { position: absolute; inset: auto 0 0; display: flex; background: #fff; border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
 nav button { flex: 1; min-height: 53px; font-size: 12px; font-weight: 500; color: var(--soft); }
@@ -134,10 +134,11 @@ ol:empty { display: none; }
 .venue button > span { position: absolute; inset: auto 0 0; padding: 32px 16px 12px; text-align: left; font-size: 14px; font-weight: 400;
   background: linear-gradient(rgb(8 16 10 / 0), rgb(8 16 10 / .68) 45%, rgb(8 16 10 / .82)); }
 .venue strong { display: block; font-size: 24px; line-height: 1.15; }
-#pick { padding: 14px 16px 6px; }
+#pick { padding: 14px 16px; }
 #pick > * + * { margin-top: 12px; }
 #tees, #facts, #ends { display: flex; justify-content: space-around; text-align: center; }
 #ends { justify-content: space-between; }
+#with > * + * { margin-top: 8px; }
 #ends[hidden] { display: none; }
 .page #tees button { width: 72px; padding: 0; background: none; color: inherit; font-size: 14px; font-weight: 400; }
 .page #tees button[aria-pressed=true] { font-weight: 700; }
@@ -147,6 +148,9 @@ ol:empty { display: none; }
 #facts > span { flex: 1; color: var(--soft); font-size: 14px; }
 #facts b { display: block; font-size: 24px; line-height: 1.15; color: var(--ink); }
 .page #friends { width: 100%; background: none; }
+#now h2 { font-size: 20px; }
+#now > * + * { margin-top: 12px; }
+#now > h2 + p { margin-top: 2px; }
 #photos { margin-top: 12px; }
 #photos a { color: var(--green); }
 summary { cursor: pointer; }
@@ -224,8 +228,20 @@ tr.sub td { font-weight: 700; background: var(--tint); }
 </dialog>
 <main id="home" class="page">
   <h1 id="hello">Loading</h1>
-  <div id="courseCards"></div>
+  <section class="box" id="now" hidden>
+    <h2 id="nowAt"></h2>
+    <p id="nowScore" class="soft"></p>
+    <div id="with"></div>
+    <button id="resume" class="go"></button>
+    <button id="change">Change course</button>
+    <div id="ends"><button class="plain" data-do="finish">Finish round</button><button id="cancel" class="plain"></button></div>
+  </section>
   <section class="box" id="together" hidden></section>
+</main>
+<main id="courses" class="page" hidden>
+  <h1>Courses</h1>
+  <p id="locked" class="soft">Finish or cancel your round to change course.</p>
+  <div id="courseCards"></div>
   <p id="photos"><small>Photos by Chris Heaton (cropped), <a href="https://creativecommons.org/licenses/by-sa/2.0/">CC BY-SA 2.0</a></small></p>
   <div id="pick" hidden>
     <div id="tees" role="group" aria-label="Tees"></div>
@@ -233,7 +249,6 @@ tr.sub td { font-weight: 700; background: var(--tint); }
     <p id="noIndex" class="soft">Type your handicap in on Profile to see your shots.</p>
     <button id="play" class="go"></button>
     <button id="friends"></button>
-    <div id="ends"><button class="plain" data-do="finish">Finish round</button><button id="cancel" class="plain"></button></div>
   </div>
 </main>
 <main id="profile" class="page" hidden>
@@ -266,7 +281,8 @@ tr.sub td { font-weight: 700; background: var(--tint); }
 </main>
 <nav aria-label="Main">
   <button data-tab="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 12h3v9h5v-6h4v6h5v-9h3z"/></svg>Home</button>
-  <button data-tab="course"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 2h2v1l10 4-10 4v11H7z"/></svg>Course</button>
+  <button data-tab="courses"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v7H3zm0 9h18v7H3z"/></svg>Courses</button>
+  <button data-tab="course"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 2h2v1l10 4-10 4v11H7z"/></svg>Play</button>
   <button data-tab="profile"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7" r="5"/><path d="M2 22c0-6 5-8 10-8s10 2 10 8z"/></svg>Profile</button>
 </nav>
 <script>
@@ -511,10 +527,11 @@ $("keepShot").onclick = () => {
   endShot();
 };
 $("players").onclick = e => { const b = e.target.closest("button"); if (b) { picked = b.dataset.card; draw(); } };
-// Swaps between Home, Course and Profile. GPS and the photo only start once you open Course.
+// Swaps between the tabs. GPS and the aerial photo only start once you open Play.
 let courseOpened = false;
 function go(tab) {
   $("home").hidden = tab !== "home";
+  $("courses").hidden = tab !== "courses";
   $("profile").hidden = tab !== "profile";
   $("bag").hidden = $("numbers").hidden = true;
   $("course").inert = tab !== "course";
@@ -603,17 +620,20 @@ const fair = () => live.cards.every(q => q.handicap != null);
 const board = () => live.cards.map(q => ({ q, t: total(cardOf(q), q.scores), pts: pointsFor(q) }))
   .sort((a, b) => !a.t.holes - !b.t.holes || (fair() ? b.pts - 2 * b.t.holes - (a.pts - 2 * a.t.holes) : a.t.toPar - b.t.toPar))
   .map(({ q, t, pts }) => `<li><b>${esc(first(q.name))}</b>: ${pts !== null && t.holes ? `<b>${pts} ${pts === 1 ? "point" : "points"}</b>, ` : ""}${thru(t)}${q.finished ? ", finished" : ""}</li>`).join("");
-function drawTogether() {
+function drawTogether(playing) {
+  const say = online.user ? "Invite friends" : "Sign in to invite", todo = online.user ? "start" : "signIn";
+  $("with").hidden = !playing;
+  $("with").innerHTML = live ? `<div class="row"><b>Playing with</b><span class="soft">Code</span><b id="code" aria-label="Round code ${[...live.code].join(" ")}">${live.code}</b></div><ol>${board()}</ol>
+    ${live.cards.length === 1 ? "<p class=\"soft\">Nobody has joined yet. Send them the link, or read out the code.</p>"
+      : fair() ? "" : `<small>${live.mine.handicap == null ? "Type your handicap in on Profile to play for points." : "In order of strokes until everyone has a handicap."}</small>`}
+    <div><button data-do="share">Send link</button></div>` : `<div class="row"><span>On your own</span><button data-do="${todo}">${say}</button></div>`;
   const state = live ? "in" : online.user ? "alone" : "out";
+  $("together").hidden = live || state === "out" && !join;
   if (state === "alone" && $("together").dataset.state === state) return; // don't wipe a code being typed
   $("together").dataset.state = state;
-  $("together").hidden = state === "out" && !join;
-  $(state === "out" ? "hello" : "courseCards").after($("together")); // an invite goes at the top
+  $(state === "out" ? "hello" : "now").after($("together")); // an invite goes at the top
   if (state === "out") $("together").innerHTML = `<h2>Play with friends</h2><p class="soft">A friend has invited you to a round. Sign in to join.</p><button class="go" data-do="signIn">Sign in with Google</button>`;
-  else if (state === "alone") $("together").innerHTML = `<h2>Join a friend's round</h2><form id="joinForm"><input id="joinCode" aria-label="Round code" placeholder="Code" maxlength="6" autocomplete="off" required><button>Join</button></form>`;
-  else $("together").innerHTML = `<div class="row"><h2>Playing together</h2><b id="code" aria-label="Round code ${[...live.code].join(" ")}">${live.code}</b></div><ol>${board()}</ol>
-    ${fair() ? "" : `<small>${live.mine.handicap == null ? "Type your handicap in on Profile to play for points." : "In order of strokes until everyone has a handicap."}</small>`}
-    <div><button data-do="share">Send link</button></div>`;
+  if (state === "alone") $("together").innerHTML = `<h2>Join a friend's round</h2><form id="joinForm"><input id="joinCode" aria-label="Round code" placeholder="Code" maxlength="6" autocomplete="off" required><button>Join</button></form>`;
 }
 // What your shots make of a score, once you have a handicap.
 function withShots(r, index) {
@@ -629,26 +649,32 @@ function drawRound() {
   $("indexFrom").textContent = typed == null ? "A guide, not official. Only full 18-hole rounds count." : "Typed in by you.";
   if (document.activeElement !== $("typed")) $("typed").value = typed ?? "";
   const all = total(card, live?.mine.scores ?? scores);
-  drawTogether();
+  const locked = live || all.holes, playing = locked || localStorage.getItem("started");
+  drawTogether(playing);
+  $("now").hidden = false;
+  $("nowAt").textContent = course.name;
+  $("nowScore").textContent = myTees + " tees" + (playing ? ". " + (all.holes ? summary(all) : "No scores yet") : "");
+  $("resume").textContent = playing ? "Continue round" : "Play";
+  $("change").hidden = !!locked;
+  $("ends").hidden = !playing;
+  $("cancel").textContent = live ? "Leave round" : "Cancel round";
   $("sum").textContent = `${course.name}, ${myTees} tees. ${all.holes ? (live ? "You: " : "") + summary(all) + (index === null ? "" : ". " + withShots(live?.mine ?? { course: course.id, tees: myTees, scores }, index)) : "No scores yet"}`;
   for (const b of document.querySelectorAll("[data-do=finish]")) b.disabled = !all.holes;
-  drawCourses(index, all);
+  drawCourses(index, locked, playing);
   $("rows").innerHTML = live ? groupTable(live.cards, true) : table(card, scores, true);
 }
-// Every course has a card. The one you've picked is open, and during a round it's the only one.
-function drawCourses(index, all) {
-  const playing = live || all.holes;
-  $("hello").textContent = playing ? "Your round" : "Where are you playing?";
+// Every course has a card. The one you've picked is open, and stays picked once a round has scores.
+function drawCourses(index, locked, playing) {
+  $("locked").hidden = !locked;
   for (const c of Object.values(courses)) {
     const box = document.querySelector(`[data-course="${c.id}"]`), on = c === course, tees = teesAt(c.id);
     const add = k => c.cards[tees].reduce((sum, h) => sum + h[k], 0), yds = add("yards").toLocaleString("en-GB");
     const shots = index === null ? null : courseHandicap(index, c, tees), shotsName = Math.abs(shots) === 1 ? "shot" : "shots";
-    box.hidden = playing && !on;
     box.classList.toggle("on", on);
     const top = box.querySelector("button");
-    top.disabled = !!playing;
+    top.disabled = !!locked;
     top.setAttribute("aria-expanded", on);
-    box.querySelector("[data-line]").textContent = playing ? (all.holes ? summary(all) : "No scores yet") : on ? "Pick your tees"
+    box.querySelector("[data-line]").textContent = on ? "Pick your tees"
       : `${tees} tees, ${yds} yards${shots === null ? "" : `, ${shots < 0 ? "−" : ""}${Math.abs(shots)} ${shotsName}`}`;
     if (!on) continue;
     if ($("pick").parentNode !== box) box.append($("pick"));
@@ -658,15 +684,14 @@ function drawCourses(index, all) {
   for (const b of $("tees").children) b.setAttribute("aria-pressed", b.dataset.tees === myTees);
   $("noIndex").hidden = index !== null;
   $("play").textContent = playing ? "Continue round" : "Play";
-  $("friends").hidden = !!live;
+  $("friends").hidden = !!playing;
   $("friends").textContent = online.user ? "Play with friends" : "Sign in to play with friends";
-  $("ends").hidden = !playing;
-  $("cancel").textContent = live ? "Leave round" : "Cancel round";
   $("pick").hidden = false;
 }
 function drawPast() {
   const { user } = online, count = online.waiting().length;
   const name = user && (user.user_metadata.full_name ?? user.email);
+  $("hello").textContent = name ? "Hello " + first(name) : "Welcome";
   $("name").textContent = name || "Profile";
   $("who").textContent = user ? "Signed in with Google." + (count ? ` ${count} not sent yet.` : " All rounds are saved online.")
     : "Sign in to keep your rounds safe if you lose your phone.";
@@ -731,8 +756,19 @@ for (const [open, screen, title, close] of [["openStats", "numbers", "numbersTit
   $(open).onclick = () => { $("profile").hidden = true; $(screen).hidden = false; $(screen).scrollTop = 0; $(title).focus(); };
   $(close).onclick = () => { go("profile"); $(open).focus(); };
 }
-$("play").onclick = () => go("course");
-$("friends").onclick = () => online.user ? shareRound(online.startGame) : signIn();
+$("play").onclick = $("resume").onclick = () => {
+  if (!live) localStorage.setItem("started", "yes"); // so Home knows you're playing before your first score
+  go("course");
+  refresh();
+};
+$("change").onclick = () => go("courses");
+$("friends").onclick = async () => { if (!online.user) signIn(); else if (await shareRound(online.startGame)) go("home"); }; // Home has the code
+// Clears the round you're playing on your own.
+function clearRound() {
+  scores = {};
+  localStorage.setItem("scores", "{}");
+  localStorage.removeItem("started");
+}
 async function signIn() {
   const { error } = await online.signIn();
   if (error) alert("Couldn't sign in. Check your signal and try again.");
@@ -754,8 +790,7 @@ async function shareRound(begin) {
   // Scores from a different course can't come into the round, so they're kept as a round of their own too.
   const apart = n && (!bring || online.live()?.mine.course !== round.course);
   if (apart) online.keep({ date: Date.now(), ...round });
-  scores = {};
-  localStorage.setItem("scores", "{}");
+  clearRound();
   picked = null;
   live = online.live();
   keepStats(apart ? {} : round.stats);
@@ -764,9 +799,10 @@ async function shareRound(begin) {
 }
 const joinRound = async code => { if (await shareRound((tees, own, from) => online.joinGame(code, tees, own, from))) go("course"); };
 $("together").onsubmit = e => { e.preventDefault(); joinRound($("joinCode").value); };
-$("together").onclick = async e => {
+$("together").onclick = $("with").onclick = async e => {
   const what = e.target.dataset.do;
   if (what === "signIn") signIn();
+  if (what === "start") shareRound(online.startGame);
   if (what === "share") {
     const url = `${location.origin}${location.pathname}?join=${live.code}`;
     if (navigator.share) navigator.share({ title: "Golf round", text: `Join my round. Code: ${live.code}`, url }).catch(() => {}); // closing the share sheet isn't an error
@@ -800,7 +836,7 @@ async function pickNearest() {
   if (allowed?.state !== "granted") return;
   navigator.geolocation.getCurrentPosition(({ coords }) => {
     const here = Object.values(courses).find(c => isAt([coords.latitude, coords.longitude], c));
-    if (here && course === start && !courseOpened && !live && !Object.keys(scores).length) pickCourse(here.id);
+    if (here && course === start && !courseOpened && !live && !Object.keys(scores).length && !localStorage.getItem("started")) pickCourse(here.id);
   }, () => {}, { maximumAge: 60e3, timeout: 20e3 });
 }
 $("open").onclick = () => { drawRound(); $("round").showModal(); };
@@ -814,8 +850,7 @@ async function finish() {
   } else {
     if (!confirm(`Finish this round and save it to your profile?\n${summary(total(card, scores))}`)) return;
     online.keep({ date: Date.now(), course: course.id, tees: myTees, scores, handicap: myIndex(), stats: roundsStats(scores) }); // kept first, so a failure can't lose the scores
-    scores = {};
-    localStorage.setItem("scores", "{}");
+    clearRound();
     localStorage.removeItem("stats");
     online.sync();
   }
@@ -825,10 +860,9 @@ async function finish() {
 }
 for (const b of document.querySelectorAll("[data-do=finish]")) b.onclick = finish;
 $("cancel").onclick = () => {
-  if (!confirm(live ? "Leave this round? Your scores in it will be deleted." : "Cancel this round? Its scores will be deleted.")) return;
+  if ((live || Object.keys(scores).length) && !confirm(live ? "Leave this round? Your scores in it will be deleted." : "Cancel this round? Its scores will be deleted.")) return;
   if (live) return tryIt(() => online.remove(live.mine));
-  scores = {};
-  localStorage.setItem("scores", "{}");
+  clearRound();
   localStorage.removeItem("stats");
   refresh();
 };
@@ -867,7 +901,8 @@ try {
   addEventListener("resize", frame);
 } catch (e) {
   $("hello").textContent = "Couldn't load";
-  $("courseCards").textContent = "Check your signal and open the page again.";
+  $("now").hidden = false;
+  $("now").textContent = "Check your signal and open the page again.";
 }
 navigator.serviceWorker?.register("sw.js");
 </script>
