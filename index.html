@@ -126,7 +126,8 @@ ol:empty { display: none; }
 .open span { font-weight: 400; }
 .page #cancel { float: right; }
 #bagTitle, #numbersTitle, #coursesTitle { outline: 0; }
-.page #where { background: none; color: inherit; padding: 0; display: flex; align-items: center; justify-content: space-between; text-align: left; }
+.page #where { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 10px; text-align: left; }
+#whereName { color: var(--ink); }
 .page .venue { display: block; width: 100%; padding: 14px 16px; background: #fff; color: inherit; border-radius: 14px; text-align: left; }
 .page .venue:disabled { opacity: 1; cursor: default; }
 .venue[aria-pressed=true] { border-color: var(--green); box-shadow: inset 0 0 0 1px var(--green); }
@@ -212,7 +213,8 @@ tr.sub td { font-weight: 700; background: var(--tint); }
   <h1 id="hello">Welcome</h1>
   <section class="box">
     <h2 id="nowTitle"></h2>
-    <div class="row"><button id="where"><span id="whereName"></span><span class="soft" aria-hidden="true">›</span></button><select id="tees" aria-label="Tees"></select></div>
+    <button id="where"><span id="whereName"></span><span>All courses ›</span></button>
+    <div class="row"><label for="tees">Tees</label><select id="tees"></select></div>
     <p id="now" class="soft"></p>
     <button id="play" class="go"></button>
     <button id="done" class="plain" data-do="finish">Finish round</button>
