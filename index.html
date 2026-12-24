@@ -6,107 +6,129 @@
 <title>West End Golf</title>
 <link rel="icon" href="data:,">
 <style>
+:root { --green: #1d6b3a; --ink: #18241a; --soft: #5d6b5f; --line: #e3e8e1; --tint: #edf3ec; --glass: rgb(18 24 18 / .74); }
 * { box-sizing: border-box; }
 body { margin: 0; height: 100dvh; position: relative; overflow: hidden; background: #26351f; color: #fff;
-  font: 16px/1.25 Verdana, system-ui, sans-serif; }
+  font: 15px/1.35 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+h1, h2, p { margin: 0; }
+button { font: inherit; font-weight: 600; min-width: 44px; min-height: 44px; border: 0; background: none; color: inherit; cursor: pointer; }
+button:focus-visible, summary:focus-visible { outline: 3px solid #fbbf24; border-radius: 10px; }
+small { font-size: 13px; color: var(--soft); }
+
 /* Home and Profile lie on top of the course, so the photo keeps its size and place underneath. */
-#course, .page { position: absolute; inset: 0 0 calc(62px + env(safe-area-inset-bottom)); }
-.page { overflow-y: auto; background: #f3f6f1; color: #10240f; padding: max(18px, env(safe-area-inset-top)) max(14px, 50vw - 240px) 18px; }
-.page h1 { font-size: 26px; }
-.page h2 { font-size: 20px; margin: 0 0 6px; }
-.box { background: #fff; border-radius: 16px; padding: 14px; margin-top: 14px; }
-.box p { margin-bottom: 10px; }
-nav { position: absolute; inset: auto 0 0; display: flex; background: #0f1f10; padding-bottom: env(safe-area-inset-bottom); }
-nav button { flex: 1; min-height: 62px; font-size: 14px; color: #b9c9b6; }
-nav button[aria-current] { color: #fff; box-shadow: inset 0 4px #fbbf24; }
-nav svg { display: block; width: 24px; height: 24px; margin: 0 auto 2px; fill: currentColor; }
+#course, .page { position: absolute; inset: 0 0 calc(54px + env(safe-area-inset-bottom)); }
+nav { position: absolute; inset: auto 0 0; display: flex; background: #fff; border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
+nav button { flex: 1; min-height: 53px; font-size: 12px; font-weight: 500; color: var(--soft); }
+nav button[aria-current] { color: var(--green); font-weight: 700; }
+svg { display: block; width: 22px; height: 22px; margin: 0 auto 1px; fill: currentColor; }
+
+/* Course */
 #map { position: absolute; inset: 0; width: 100%; height: 100%; }
 header, #yards, footer { position: absolute; }
-header, #yards, #msg, #find, #reset, #open, #score { background: rgb(15 20 15 / .82); border-radius: 16px; }
-header p { font-size: 14px; }
-header { top: max(10px, env(safe-area-inset-top)); left: 10px; right: 10px; max-width: 480px; margin: auto;
+header, #yards, #msg, #reset, #bar, #players button { background: var(--glass); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); border-radius: 14px; }
+header { top: max(8px, env(safe-area-inset-top)); left: 10px; right: 10px; max-width: 340px; margin: auto;
   display: flex; align-items: center; justify-content: space-between; text-align: center; }
-h1 { font-size: 22px; margin: 0; }
-p { margin: 0; }
-button { font: inherit; font-weight: bold; min-width: 56px; min-height: 52px; border: 0; background: none; color: #fff; }
-button:focus-visible { outline: 3px solid #fbbf24; border-radius: 16px; }
-#yards { left: 10px; top: 50%; transform: translateY(-50%); width: 84px; padding: 10px 0; text-align: center; font-size: 13px; }
-#yards b { display: block; font-size: 24px; line-height: 1.1; }
-#yards div + div { margin-top: 12px; }
-#yards .main b { font-size: 38px; }
-#playing { border-top: 1px solid #889; padding-top: 10px; color: #fde047; }
-#playing b { font-size: 34px; }
-#slope, #wind, #club { color: #fff; margin-top: 6px; }
-#club { font-size: 16px; font-weight: bold; }
+header h1 { font-size: 17px; line-height: 1.2; }
+header p { font-size: 13px; opacity: .85; }
+header button { font-size: 24px; font-weight: 400; min-height: 48px; }
+#yards { left: 10px; top: 50%; transform: translateY(-50%); width: 68px; padding: 8px 0; text-align: center; font-size: 11px; line-height: 1.2; }
+@media (max-height: 640px) { #yards { top: 68px; transform: none; } } /* clear of the names on a small phone */
+#yards b { display: block; font-size: 18px; font-weight: 600; }
+#yards div + div { margin-top: 6px; }
+#yards .main b { font-size: 30px; font-weight: 700; line-height: 1.05; }
+#playing { border-top: 1px solid rgb(255 255 255 / .2); padding-top: 8px; color: #fde047; }
+#playing b { font-size: 26px; font-weight: 700; line-height: 1.05; }
+#slope, #wind, #club { color: #fff; margin-top: 4px; }
+#club { font-size: 14px; font-weight: 700; }
 #club:empty { display: none; }
-#arrow { display: inline-block; font-size: 24px; font-weight: bold; }
+#arrow { display: inline-block; font-size: 15px; font-weight: bold; }
 #arrow[hidden] { display: none; }
 /* Kept clear of the Google logo and terms along the bottom edge. */
-footer { bottom: 26px; left: 10px; right: 10px; display: flex; flex-direction: column;
-  align-items: center; gap: 8px; text-align: center; pointer-events: none; }
+footer { bottom: 22px; left: 10px; right: 10px; display: flex; flex-direction: column;
+  align-items: center; gap: 6px; text-align: center; pointer-events: none; }
 footer > * { pointer-events: auto; }
-#msg { padding: 6px 14px; font-size: 14px; }
-#msg.warn { background: #fef3c7; color: #10240f; font-weight: bold; }
-#reset { padding: 0 16px; }
-#bar { display: flex; gap: 8px; width: 100%; max-width: 480px; }
-#find, #open { flex: 1; min-width: 0; padding: 0 4px; }
+#msg { padding: 5px 12px; font-size: 13px; }
+#msg.warn { background: #fef3c7; color: var(--ink); }
+#reset { padding: 0 14px; font-size: 13px; }
+#bar { display: flex; align-items: center; justify-content: space-between; width: 100%; max-width: 340px; padding: 2px 6px; }
+#find, #open { width: 72px; font-size: 11px; font-weight: 500; }
 #score { display: flex; align-items: center; }
-#score button { font-size: 28px; }
-#score p { width: 56px; font-size: 12px; }
-#strokes { display: block; font-size: 26px; line-height: 1.1; }
-dialog { width: min(480px, 100vw - 20px); max-height: calc(100dvh - 20px); border: 0; border-radius: 16px; padding: 14px;
-  background: #fff; color: #10240f; }
-dialog form, .page form { margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; }
-dialog h2 { font-size: 20px; margin: 8px 0; }
-select { font: inherit; min-height: 44px; padding: 0 8px; border-radius: 10px; }
-dialog button, .page button { background: #14532d; border-radius: 12px; padding: 0 16px; }
-dialog button:disabled, .page button:disabled { opacity: .45; }
-#sum { font-size: 18px; font-weight: bold; margin: 6px 0 10px; }
-table { width: 100%; border-collapse: collapse; text-align: center; margin-bottom: 14px; }
-td, th { border-bottom: 1px solid #d4dbd2; padding: 3px 2px; font-size: 15px; }
-td button { min-height: 40px; min-width: 44px; padding: 0; }
-tr.sub td { font-weight: bold; background: #eef4ec; padding: 9px 2px; }
+#score button { font-size: 26px; font-weight: 400; min-width: 48px; min-height: 48px; }
+#score p { width: 44px; font-size: 11px; line-height: 1.15; }
+#strokes { display: block; font-size: 24px; line-height: 1.05; }
 #players { display: flex; gap: 6px; max-width: 100%; overflow-x: auto; }
-#players button { min-height: 44px; padding: 0 12px; white-space: nowrap; background: rgb(15 20 15 / .82); border-radius: 12px; }
-#players button[aria-pressed=true] { background: #fff; color: #10240f; }
-#together form { justify-content: flex-start; gap: 8px; margin-top: 8px; }
-#together input { font: inherit; font-size: 16px; min-height: 44px; width: 8em; padding: 0 8px; text-transform: uppercase; border: 1px solid #5b6b58; border-radius: 10px; }
-#together ol, #board { padding-left: 24px; font-size: 16px; }
-#code { font-size: 24px; letter-spacing: 3px; }
-.scroll { overflow-x: auto; }
-td small { display: block; font-size: 11px; }
-#account { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
-#account p { margin: 0; }
-#index { font-size: 32px; font-weight: bold; }
-#index:empty { display: none; }
-#clubs { list-style: none; padding: 0; margin: 0; }
-#clubs li { display: flex; align-items: center; gap: 10px; border-bottom: 1px solid #d4dbd2; padding: 6px 0; }
-#clubs span { flex: 1; }
-.page #clubForm { flex-wrap: wrap; justify-content: flex-start; gap: 10px; margin-top: 12px; }
-#carry { font: inherit; min-height: 44px; width: 5em; padding: 0 8px; border: 1px solid #5b6b58; border-radius: 10px; }
-details { border-bottom: 1px solid #d4dbd2; padding: 10px 0; }
-summary { cursor: pointer; }
-#credit a { color: inherit; }
-#credit { font-size: 10px; color: #fff; background: rgb(0 0 0 / .6); padding: 1px 6px; }
-.dot, .target { transform: translateY(50%); border: 3px solid #fff; border-radius: 50%; box-shadow: 0 0 4px #000; }
-.dot { width: 16px; height: 16px; pointer-events: none; }
-/* Big enough to grab with a thumb. The tee sits on its middle, the flag on the foot of its pole. */
+#players button { padding: 0 12px; font-size: 14px; white-space: nowrap; }
+#players button[aria-pressed=true] { background: #fff; color: var(--ink); }
+#credit { font-size: 10px; text-shadow: 0 0 3px #000, 0 0 3px #000; }
+#credit a { color: inherit; text-decoration: none; }
+.dot, .target { transform: translateY(50%); border: 2px solid #fff; border-radius: 50%; box-shadow: 0 0 4px #000; }
+.dot { width: 10px; height: 10px; pointer-events: none; }
+/* Big enough to grab with a thumb, drawn smaller. The tee sits on its middle, the flag on the foot of its pole. */
 .tee, .flag { width: 48px; height: 48px; filter: drop-shadow(0 0 2px #000); }
 .tee { transform: translateY(50%); }
-.tee svg, .flag svg { display: block; width: 100%; height: 100%; }
-.me { width: 20px; height: 20px; background: #2563eb; }
-.target { width: 44px; height: 44px; background: radial-gradient(#fff 3px, transparent 4px); }
-.dist { transform: translate(32px, 50%); font: bold 20px Verdana, sans-serif; color: #fff; pointer-events: none;
+.tee svg, .flag svg { width: 100%; height: 100%; margin: 0; }
+.tee svg { transform: scale(.7); }
+.flag svg { transform: scale(.75); transform-origin: 50% 100%; }
+.me { width: 18px; height: 18px; background: #2563eb; }
+.target { width: 44px; height: 44px; background: radial-gradient(#fff 2px, transparent 3px); }
+.dist { transform: translate(30px, 50%); font: 700 16px system-ui, sans-serif; color: #fff; pointer-events: none;
   text-shadow: 0 0 4px #000, 0 0 4px #000, 0 0 2px #000; }
+
+/* Home, Profile and the card */
+.page { overflow-y: auto; background: #f6f8f5; color: var(--ink); padding: max(20px, env(safe-area-inset-top)) max(16px, 50vw - 230px) 20px; }
+.page h1 { font-size: 24px; line-height: 1.2; }
+h2 { font-size: 16px; }
+.box { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; margin-top: 12px; }
+.box > * + * { margin-top: 8px; }
+.soft { color: var(--soft); }
+.row, #account, .page form, dialog form, #clubs li { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.row > :first-child { flex: 1; }
+/* One filled button per section. The rest stay light, and the ones that remove things are only words. */
+.page button, dialog button { background: var(--tint); color: var(--green); border-radius: 10px; padding: 0 14px; }
+.page button.go, dialog button.go { background: var(--green); color: #fff; width: 100%; }
+.page button.plain, dialog button.plain { background: none; padding: 0 4px; font-weight: 500; }
+.page button:disabled, dialog button:disabled { opacity: .45; }
+select, input { font: inherit; font-size: 16px; color: inherit; min-height: 44px; padding: 0 10px; background: #fff; border: 1px solid #8a978b; border-radius: 10px; }
+#joinCode { width: 7.5em; text-transform: uppercase; }
+#carry { width: 5em; }
+#code { font-size: 18px; letter-spacing: 2px; }
+ol { padding-left: 20px; margin-bottom: 0; }
+ol:empty { display: none; }
+#account button { white-space: nowrap; }
+#account p { font-size: 13px; color: var(--soft); }
+#index { font-size: 34px; font-weight: 700; line-height: 1.1; }
+#index:empty { display: none; }
+#clubs { list-style: none; padding: 0; }
+#clubs li + li { border-top: 1px solid var(--line); }
+#clubs span { flex: 1; }
+.page #clubForm { flex-wrap: wrap; justify-content: flex-start; margin-top: 4px; }
+summary { cursor: pointer; }
+#addClub summary { color: var(--green); font-weight: 600; padding: 10px 0; }
+#past details + details { border-top: 1px solid var(--line); }
+#past summary { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; }
+#past summary span + span { text-align: right; }
+#past summary small { display: block; }
+dialog { width: min(440px, 100vw - 20px); max-height: calc(100dvh - 20px); border: 0; border-radius: 16px; padding: 10px 16px 16px;
+  background: #fff; color: var(--ink); }
+dialog::backdrop { background: rgb(0 0 0 / .45); }
+dialog h2 { font-size: 18px; }
+#sum { color: var(--soft); }
+.scroll { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; text-align: center; margin: 8px 0 12px; font-size: 14px; }
+th { font-size: 12px; font-weight: 500; color: var(--soft); }
+td, th { border-bottom: 1px solid var(--line); padding: 2px; height: 34px; }
+dialog td button { width: 100%; min-height: 40px; padding: 0; background: none; }
+td small { display: block; font-size: 11px; line-height: 1.1; }
+tr.sub td { font-weight: 700; background: var(--tint); }
 </style>
 </head>
 <body>
 <div id="course">
 <div id="map" aria-label="Aerial photo of the hole. Tap to measure to a spot."></div>
 <header>
-  <button id="prev" aria-label="Previous hole">◀</button>
-  <div><h1 id="title">Loading</h1><p id="card"></p><p id="length"></p></div>
-  <button id="next" aria-label="Next hole">▶</button>
+  <button id="prev" aria-label="Previous hole">‹</button>
+  <div><h1 id="title">Loading</h1><p><span id="card"></span> · <span id="length"></span></p></div>
+  <button id="next" aria-label="Next hole">›</button>
 </header>
 <section id="yards" aria-label="Yards to the green">
   <div><b id="back">–</b>Back</div>
@@ -122,45 +144,45 @@ summary { cursor: pointer; }
   <p id="msg">Looking for GPS…</p>
   <div id="players" role="group" aria-label="Whose score" hidden></div>
   <div id="bar">
-    <button id="find" aria-label="Find my hole">Find hole</button>
+    <button id="find" aria-label="Find my hole"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 1h2v3.1A8 8 0 0 1 19.900 11H23v2h-3.100A8 8 0 0 1 13 19.900V23h-2v-3.100A8 8 0 0 1 4.100 13H1v-2h3.100A8 8 0 0 1 11 4.100zM12 6a6 6 0 1 0 0 12 6 6 0 0 0 0-12zm0 3.500a2.500 2.500 0 1 1 0 5 2.500 2.500 0 0 1 0-5z"/></svg>Find hole</button>
     <div id="score" role="group" aria-label="Score">
       <button id="less" aria-label="One less">−</button>
       <p aria-live="polite"><b id="strokes">–</b><span id="vs">Score</span></p>
       <button id="more" aria-label="One more">+</button>
     </div>
-    <button id="open">Card</button>
+    <button id="open"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 2h14a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zm0 2v3h14V4zm0 5v3h6V9zm8 0v3h6V9zm-8 5v2h6v-2zm8 0v2h6v-2zm-8 4v2h6v-2zm8 0v2h6v-2z"/></svg>Card</button>
   </div>
-  <span id="credit">Course <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>. <a href="https://open-meteo.com/">Weather by Open-Meteo</a>. Heights © Environment Agency</span>
+  <span id="credit"><a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a> · <a href="https://open-meteo.com/">Weather by Open-Meteo</a> · © Environment Agency</span>
 </footer>
 </div>
 <dialog id="round" aria-labelledby="roundTitle">
-  <form method="dialog"><h2 id="roundTitle">My round</h2><button>Close</button></form>
+  <form method="dialog"><h2 id="roundTitle">My round</h2><button class="plain">Close</button></form>
   <p id="sum"></p>
   <ol id="board"></ol>
   <div class="scroll"><table id="rows"></table></div>
-  <button data-do="finish">Finish and save round</button>
+  <button class="go" data-do="finish">Finish and save round</button>
 </dialog>
 <main id="home" class="page">
   <h1 id="hello">Welcome</h1>
-  <p>Halifax West End</p>
+  <p class="soft">Halifax West End</p>
   <section class="box">
-    <h2 id="nowTitle"></h2>
-    <p id="now"></p>
-    <p><label>Tees <select id="tees"></select></label></p>
-    <button id="play"></button> <button id="done" data-do="finish">Finish round</button>
+    <div class="row"><h2 id="nowTitle"></h2><label>Tees <select id="tees"></select></label></div>
+    <p id="now" class="soft"></p>
+    <button id="play" class="go"></button>
+    <button id="done" class="plain" data-do="finish">Finish round</button>
   </section>
   <section class="box" id="together"></section>
 </main>
 <main id="profile" class="page" hidden>
   <h1 id="name"></h1>
-  <section class="box" id="account"><p id="who"></p><button id="sign"></button></section>
-  <section class="box"><h2>My handicap</h2><p id="index"></p><p id="shots"></p>
-    <small>A guide only, not an official handicap. Only finished rounds with all 18 holes count.</small></section>
+  <section class="box" id="account"><p id="who"></p><button id="sign" class="plain"></button></section>
+  <section class="box"><h2>My handicap</h2><p id="index"></p><p id="shots" class="soft"></p>
+    <small>A guide, not official. Only full 18-hole rounds count.</small></section>
   <section class="box"><h2>My clubs</h2>
-    <p>Carry is how far the ball flies before it lands.</p>
     <ul id="clubs"></ul>
+    <details id="addClub"><summary>Add or change a club</summary><small>Carry is how far the ball flies before it lands.</small>
     <form id="clubForm"><label>Club <select id="clubName"></select></label>
-      <label>Carry <input id="carry" type="number" inputmode="numeric" min="1" max="400" required> yards</label><button>Save club</button></form>
+      <label>Carry <input id="carry" type="number" inputmode="numeric" min="1" max="400" required> yards</label><button>Save club</button></form></details>
   </section>
   <section class="box"><h2>Past rounds</h2><div id="past"></div></section>
 </main>
@@ -263,7 +285,7 @@ function frame() {
   if (!map) return;
   const { line, green } = hole, tee = line[0], [ex, ey] = toXY(middleOf(green), tee), len = Math.hypot(ex, ey);
   const box = [...line, ...green].map(p => { const [x, y] = toXY(p, tee); return [(x * ey - y * ex) / len, (x * ex + y * ey) / len]; });
-  const us = box.map(p => p[0]), vs = box.map(p => p[1]), side = 100, top = 115, bottom = live ? 255 : 205;
+  const us = box.map(p => p[0]), vs = box.map(p => p[1]), side = 84, top = 100, bottom = live ? 200 : 150;
   const u1 = Math.min(...us), u2 = Math.max(...us), v1 = Math.min(...vs), v2 = Math.max(...vs);
   const scale = Math.max((u2 - u1) / Math.max(100, $("map").clientWidth - 2 * side),
     (v2 - v1) / Math.max(100, $("map").clientHeight - top - bottom)); // yards per screen pixel
@@ -283,13 +305,14 @@ function draw() {
   $("vs").textContent = shots ? toParText(shots - cards[p.tees][n - 1].par) : "Score";
   $("players").hidden = !live;
   $("players").innerHTML = (live?.cards ?? []).map(q => `<button data-card="${q.id}" aria-pressed="${q.id === p.id}">${esc(q === live.mine ? "Me" : first(q.name))} ${q.scores[n] ?? "–"}</button>`).join("");
-  $("length").textContent = `${Math.round(yards(tee, end))} yards from the tee`;
+  $("length").textContent = `${Math.round(yards(tee, end))} yds`;
   $("reset").hidden = !moves[n];
   for (const k of ["front", "middle", "back"]) $(k).textContent = Math.round(d[k]);
-  $("msg").textContent = !me ? gpsMsg + " Yards are from the tee."
-    : !here ? "You're not at the course. Yards are from the tee."
+  $("msg").textContent = !me ? gpsMsg + " Yards from the tee."
+    : !here ? "Not at the course. Yards from the tee."
     : d.onGreen ? "You're on the green." : `GPS is within ${Math.round(me.acc)} yards.`;
   $("msg").className = !here || me.acc > 15 ? "warn" : "";
+  $("msg").hidden = here && !d.onGreen && me.acc <= 15; // nothing to say when it's working well
 
   const fresh = weather && Date.now() - weather.time < 3600e3;
   const climb = (heightAt(end, heights) - heightAt(from, heights)) * 1.09361, rise = climb || 0; // off the survey: no slope
@@ -310,7 +333,7 @@ function draw() {
   if (String(path) !== marks.path) { // a fresh line each time: Google's turning map can cut a moved line short
     marks.path = String(path);
     marks.line?.setMap(null);
-    marks.line = new google.maps.Polyline({ map, path: path.map(ll), strokeColor: "#fff", strokeWeight: 3, clickable: false });
+    marks.line = new google.maps.Polyline({ map, path: path.map(ll), strokeColor: "#fff", strokeWeight: 2, clickable: false });
   }
   put(marks.tee, tee);
   put(marks.end, end);
@@ -413,11 +436,11 @@ function drawTogether() {
   $("board").innerHTML = live ? board() : "";
   if (state === "alone" && $("together").dataset.state === state) return; // don't wipe a code being typed
   $("together").dataset.state = state;
-  if (state === "out") $("together").innerHTML = `<h2>Play with friends</h2><p>${join ? "A friend has invited you to a round. Sign in to join." : "Sign in to play together and see each other's scores."}</p><button data-do="signIn">Sign in with Google</button>`;
-  else if (state === "alone") $("together").innerHTML = `<h2>Play with friends</h2><p>Start a round, then send them the link.</p><button data-do="start">Start a shared round</button>
-    <form id="joinForm"><label>Code <input id="joinCode" maxlength="6" autocomplete="off" required></label><button>Join</button></form>`;
-  else $("together").innerHTML = `<h2>Playing together</h2><p>Round code <b id="code">${live.code}</b></p>
-    <button data-do="share">Send link</button> <button data-do="leave">Leave round</button><ol>${board()}</ol>`;
+  if (state === "out") $("together").innerHTML = `<h2>Play with friends</h2><p class="soft">${join ? "A friend has invited you to a round. Sign in to join." : "Sign in to play together and see each other's scores."}</p><button class="go" data-do="signIn">Sign in with Google</button>`;
+  else if (state === "alone") $("together").innerHTML = `<h2>Play with friends</h2><p class="soft">Start a round and send them the link, or type in their code.</p><button data-do="start">Start a shared round</button>
+    <form id="joinForm"><input id="joinCode" aria-label="Round code" placeholder="Code" maxlength="6" autocomplete="off" required><button>Join</button></form>`;
+  else $("together").innerHTML = `<div class="row"><h2>Playing together</h2><b id="code" aria-label="Round code ${[...live.code].join(" ")}">${live.code}</b></div><ol>${board()}</ol>
+    <div class="row"><button data-do="share">Send link</button><button class="plain" data-do="leave">Leave round</button></div>`;
 }
 // What your shots make of a score, once you have a handicap.
 function withShots(tees, scores, index) {
@@ -436,7 +459,7 @@ function drawRound() {
   for (const b of document.querySelectorAll("[data-do=finish]")) b.disabled = !all.holes;
   const playing = live || all.holes;
   $("nowTitle").textContent = playing ? "Your round" : "Start a round";
-  $("now").textContent = playing ? (all.holes ? summary(all) : "No scores yet") : "Pick your tees, then head to the course.";
+  $("now").textContent = playing ? (all.holes ? summary(all) : "No scores yet") : "";
   $("play").textContent = playing ? "Continue round" : "Play on my own";
   $("done").hidden = !playing;
   $("rows").innerHTML = live ? groupTable(live.cards, true) : table(card, scores, true);
@@ -447,17 +470,19 @@ function drawPast() {
   $("hello").textContent = name ? "Hello " + first(name) : "Welcome";
   $("name").textContent = name || "Profile";
   $("who").textContent = user ? "Signed in with Google." + (count ? ` ${count} not sent yet.` : " All rounds are saved online.")
-    : "Sign in to keep your rounds safe if you lose or change your phone.";
-  $("sign").textContent = user ? "Sign out" : "Sign in with Google";
+    : "Sign in to keep your rounds safe if you lose your phone.";
+  $("sign").textContent = user ? "Sign out" : "Sign in";
   const open = new Set([...$("past").querySelectorAll("details[open]")].map(d => d.dataset.id));
   const past = online.pastRounds(), { before } = handicaps(past, cards);
-  $("past").innerHTML = past.map(r => `<details data-id="${r.id}"${open.has(r.id) ? " open" : ""}>
-    <summary><b>${new Date(r.date).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}</b>, ${r.tees} tees${r.waiting ? ", only on this phone" : ""}<br>${summary(total(cards[r.tees], r.scores))}${before.get(r) === null ? "" : `<br>${withShots(r.tees, r.scores, before.get(r))}`}${r.others.length ? `<br>With ${r.others.map(q => esc(first(q.name))).join(", ")}` : ""}</summary>
-    <div class="scroll"><table>${r.others.length ? groupTable([r, ...r.others]) : table(cards[r.tees], r.scores)}</table></div><button data-remove="${r.id}">Delete this round</button></details>`).join("") || "<p>No rounds yet. Finish a round and it will show here.</p>";
+  $("past").innerHTML = past.map(r => { const t = total(cards[r.tees], r.scores); return `<details data-id="${r.id}"${open.has(r.id) ? " open" : ""}>
+    <summary><span><b>${new Date(r.date).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}</b>
+      <small>${[r.tees + " tees", r.others.length && "with " + r.others.map(q => esc(first(q.name))).join(", "), r.waiting && "only on this phone"].filter(Boolean).join(" · ")}</small></span>
+      <span><b>${t.strokes} (${toParText(t.toPar)})</b><small>${[t.holes < 18 && `${t.holes} ${t.holes === 1 ? "hole" : "holes"}`, before.get(r) !== null && withShots(r.tees, r.scores, before.get(r))].filter(Boolean).join(" · ")}</small></span></summary>
+    <div class="scroll"><table>${r.others.length ? groupTable([r, ...r.others]) : table(cards[r.tees], r.scores)}</table></div><button class="plain" data-remove="${r.id}">Delete this round</button></details>`; }).join("") || "<p class=\"soft\">No rounds yet.</p>";
 }
 function drawClubs() {
-  $("clubs").innerHTML = online.clubs().map(([name, carry]) => `<li><span><b>${esc(name)}</b>: ${carry} yards</span>
-    <button data-club="${esc(name)}" aria-label="Remove ${esc(name)}">Remove</button></li>`).join("") || "<li>No clubs yet. Add your first one below.</li>";
+  $("clubs").innerHTML = online.clubs().map(([name, carry]) => `<li><span>${esc(name)}</span><b>${carry}</b>
+    <button class="plain" data-club="${esc(name)}" aria-label="Remove ${esc(name)}">Remove</button></li>`).join("") || "<li>No clubs yet.</li>";
 }
 const CLUBS = ["Driver", "3 wood", "5 wood", "7 wood", "2 hybrid", "3 hybrid", "4 hybrid", "5 hybrid", "6 hybrid", "2 iron", "3 iron", "4 iron",
   "5 iron", "6 iron", "7 iron", "8 iron", "9 iron", "Pitching wedge", "Gap wedge", "Sand wedge", "Lob wedge"];
