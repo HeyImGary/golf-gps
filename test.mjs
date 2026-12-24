@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { greenYards, middleOf, nearestHole, bearing, halfway, heightAt, playsLike, suggestClub, yards } from "./geo.js";
 const near = (a, b, tol) => assert.ok(Math.abs(a - b) < tol, `${a} is not close to ${b}`);
-import { total, toParText } from "./score.js";
+import { total, toParText, courseHandicap, shotsOn, points, handicaps } from "./score.js";
 const read = f => JSON.parse(readFileSync(new URL(f, import.meta.url)));
 
 // A 20 yard square green, 100 yards north of the golfer.
@@ -58,6 +58,37 @@ for (const h of holes) {
   const d = greenYards(h.line[0], h.green);
   assert.ok(d.front < d.middle && d.middle < d.back && d.back - d.front < 70, `hole ${h.n}`);
 }
+// Handicap. White: rating 69.1, slope 122, par 69. over(n) is a full round n over par, one extra shot a hole.
+const over = (n, day, tees = "White") => ({ date: day * 864e5, tees,
+  scores: Object.fromEntries(cards[tees].map((h, i) => [h.hole, h.par + Math.floor(n / 18) + (i < n % 18 ? 1 : 0)])) });
+const index = list => handicaps(list.map((n, i) => over(n, i)), cards).index;
+const d = n => Math.round((69 + n - 69.1) * 1130 / 122) / 10; // worked out from the rule, for scores with no hole over the limit
+assert.equal(index([18, 20]), null);
+assert.equal(index([18, 20, 22]), Math.round((d(18) - 2) * 10) / 10); // 3 rounds: best one, less 2
+assert.equal(index([18, 20, 22, 21]), Math.round((d(18) - 1) * 10) / 10);
+assert.equal(index([18, 20, 22, 21, 19]), d(18));
+near(index([18, 20, 22, 21, 19, 23]), (d(18) + d(19)) / 2 - 1, 0.051);
+near(index([18, 20, 22, 21, 19, 23, 23]), (d(18) + d(19)) / 2, 0.051);
+near(index(Array(20).fill(18)), d(18), 1e-9);
+near(handicaps([10, ...Array(20).fill(18)].map((n, i) => over(n, i * 400)), cards).index, d(18), 1e-9); // only the last 20 count
+const partRound = over(18, 9); delete partRound.scores[18];
+assert.equal(handicaps([over(18, 1), over(18, 2), partRound], cards).counted, 2);
+const wild = over(18, 1); wild.scores[1] = 30; // par 3, so it counts as 8, which is 4 more than the 4 in over(18)
+assert.equal(handicaps([wild, over(40, 2), over(40, 3)], cards).index, Math.round((d(22) - 2) * 10) / 10);
+// 7 or more better than your handicap takes 1 off every round, 10 or more takes 2
+near(index([18, 18, 18, 18, 18, 10]), (d(18) + d(10)) / 2 - 1 - 1, 0.051);
+near(index([18, 18, 18, 18, 18, 6]), (d(18) + d(6)) / 2 - 1 - 2, 0.051);
+// Going up: half of anything over 3, and never more than 5 above your lowest in the last year, here d(9) - 2 after 3 rounds.
+const slump = (n, gap = 1) => handicaps([...Array(20).fill(9), ...Array(n).fill(26)].map((n, i) => over(n, i * gap)), cards).index, low = d(9) - 2;
+near(slump(12), d(9), 1e-9);
+near(slump(13), low + 3 + ((7 * d(9) + d(26)) / 8 - low - 3) / 2, 0.051);
+near(slump(20), low + 5, 1e-9);
+assert.ok(slump(20, 60) > low + 5); // that lowest is over a year old by now
+assert.equal(index(Array(5).fill(90)), 54);
+assert.deepEqual([courseHandicap(18, "White", card), courseHandicap(18, "Red", cards.Red), courseHandicap(-2, "White", card)], [20, 22, -2]);
+assert.deepEqual([[1, 0], [1, 1], [2, 1], [18, 18], [2, 20], [3, 20], [18, -1], [17, -1]].map(([si, n]) => shotsOn({ si }, n)), [0, 1, 0, 1, 2, 1, -1, 0]);
+assert.deepEqual([points(card, over(0, 1).scores, 0), points(card, over(18, 1).scores, 18), points(card, { 1: 9 }, 0)], [36, 36, 0]);
+
 // The icons on the photo are nothing without their styles.
 const page = readFileSync(new URL("./index.html", import.meta.url), "utf8"), css = page.slice(0, page.indexOf("</style>"));
 for (const name of ["dot", "me", "tee", "flag", "target", "dist"]) assert.match(css, new RegExp(`\\.${name}\\b[^{]*{`), name);

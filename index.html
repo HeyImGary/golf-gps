@@ -77,6 +77,8 @@ tr.sub td { font-weight: bold; background: #eef4ec; padding: 9px 2px; }
 td small { display: block; font-size: 11px; }
 #account { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
 #account p { margin: 0; }
+#index { font-size: 32px; font-weight: bold; }
+#index:empty { display: none; }
 #clubs { list-style: none; padding: 0; margin: 0; }
 #clubs li { display: flex; align-items: center; gap: 10px; border-bottom: 1px solid #d4dbd2; padding: 6px 0; }
 #clubs span { flex: 1; }
@@ -152,6 +154,8 @@ summary { cursor: pointer; }
 <main id="profile" class="page" hidden>
   <h1 id="name"></h1>
   <section class="box" id="account"><p id="who"></p><button id="sign"></button></section>
+  <section class="box"><h2>My handicap</h2><p id="index"></p><p id="shots"></p>
+    <small>A guide only, not an official handicap. Only finished rounds with all 18 holes count.</small></section>
   <section class="box"><h2>My clubs</h2>
     <p>Carry is how far the ball flies before it lands.</p>
     <ul id="clubs"></ul>
@@ -178,7 +182,7 @@ addEventListener("error", async e => {
 <script src="supabase.js"></script>
 <script type="module">
 import * as online from "./online.js";
-import { total, toParText } from "./score.js";
+import { total, toParText, courseHandicap, points, handicaps } from "./score.js";
 import { toXY, fromXY, yards, greenYards, middleOf, nearestHole, yardsToLine, bearing, halfway, heightAt, playsLike, suggestClub } from "./geo.js";
 const esc = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt()};`);
 const first = name => name.split(" ")[0];
@@ -414,10 +418,20 @@ function drawTogether() {
   else $("together").innerHTML = `<h2>Playing together</h2><p>Round code <b id="code">${live.code}</b></p>
     <button data-do="share">Send link</button> <button data-do="leave">Leave round</button><ol>${board()}</ol>`;
 }
+// What your shots make of a score, once you have a handicap.
+function withShots(tees, scores, index) {
+  if (index === null) return "";
+  const card = cards[tees], shots = courseHandicap(index, tees, card), t = total(card, scores);
+  return `${points(card, scores, shots)} points${t.holes === 18 ? `, net ${t.strokes - shots}` : ""}`;
+}
 function drawRound() {
+  const { index, counted } = handicaps(online.pastRounds(), cards), shots = index !== null && courseHandicap(index, $("tees").value, card);
+  $("index").textContent = index === null ? "" : index < 0 ? "+" + -index : index.toFixed(1); // better than 0 is written with a plus
+  $("shots").textContent = index === null ? `Finish ${3 - counted} more full ${counted === 2 ? "round" : "rounds"} to see your handicap.`
+    : `Off the ${$("tees").value} tees you ${shots < 0 ? "give back" : "get"} ${Math.abs(shots)} ${Math.abs(shots) === 1 ? "shot" : "shots"}.`;
   const all = total(card, live?.mine.scores ?? scores);
   drawTogether();
-  $("sum").textContent = `${$("tees").value} tees. ${all.holes ? (live ? "You: " : "") + summary(all) : "No scores yet"}`;
+  $("sum").textContent = `${$("tees").value} tees. ${all.holes ? (live ? "You: " : "") + summary(all) + (index === null ? "" : ". " + withShots($("tees").value, live?.mine.scores ?? scores, index)) : "No scores yet"}`;
   for (const b of document.querySelectorAll("[data-do=finish]")) b.disabled = !all.holes;
   const playing = live || all.holes;
   $("nowTitle").textContent = playing ? "Your round" : "Start a round";
@@ -435,8 +449,9 @@ function drawPast() {
     : "Sign in to keep your rounds safe if you lose or change your phone.";
   $("sign").textContent = user ? "Sign out" : "Sign in with Google";
   const open = new Set([...$("past").querySelectorAll("details[open]")].map(d => d.dataset.id));
-  $("past").innerHTML = online.pastRounds().map(r => `<details data-id="${r.id}"${open.has(r.id) ? " open" : ""}>
-    <summary><b>${new Date(r.date).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}</b>, ${r.tees} tees${r.waiting ? ", only on this phone" : ""}<br>${summary(total(cards[r.tees], r.scores))}${r.others.length ? `<br>With ${r.others.map(q => esc(first(q.name))).join(", ")}` : ""}</summary>
+  const past = online.pastRounds(), { before } = handicaps(past, cards);
+  $("past").innerHTML = past.map(r => `<details data-id="${r.id}"${open.has(r.id) ? " open" : ""}>
+    <summary><b>${new Date(r.date).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}</b>, ${r.tees} tees${r.waiting ? ", only on this phone" : ""}<br>${summary(total(cards[r.tees], r.scores))}${before.get(r) === null ? "" : `<br>${withShots(r.tees, r.scores, before.get(r))}`}${r.others.length ? `<br>With ${r.others.map(q => esc(first(q.name))).join(", ")}` : ""}</summary>
     <div class="scroll"><table>${r.others.length ? groupTable([r, ...r.others]) : table(cards[r.tees], r.scores)}</table></div><button data-remove="${r.id}">Delete this round</button></details>`).join("") || "<p>No rounds yet. Finish a round and it will show here.</p>";
 }
 function drawClubs() {
