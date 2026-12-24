@@ -103,7 +103,10 @@ ol:empty { display: none; }
 #clubs { list-style: none; padding: 0; }
 #clubs li + li { border-top: 1px solid var(--line); }
 #clubs span { flex: 1; }
-.page #clubForm { flex-wrap: wrap; justify-content: flex-start; margin-top: 4px; }
+dialog #clubForm { flex-wrap: wrap; justify-content: flex-start; margin: 4px 0 8px; }
+.page #openClubs { display: flex; align-items: center; justify-content: space-between; width: 100%; background: #fff; color: inherit; border-radius: 14px; }
+#openClubs > * { margin: 0; }
+#openClubs span { font-weight: 400; }
 summary { cursor: pointer; }
 #addClub summary { color: var(--green); font-weight: 600; padding: 10px 0; }
 #past details + details { border-top: 1px solid var(--line); }
@@ -164,6 +167,13 @@ tr.sub td { font-weight: 700; background: var(--tint); }
   <div class="scroll"><table id="rows"></table></div>
   <button class="go" data-do="finish">Finish and save round</button>
 </dialog>
+<dialog id="bag" aria-labelledby="bagTitle">
+  <form method="dialog"><h2 id="bagTitle">My clubs</h2><button class="plain">Close</button></form>
+    <details id="addClub"><summary>Add or change a club</summary><small>Carry is how far the ball flies before it lands.</small>
+    <form id="clubForm"><label>Club <select id="clubName"></select></label>
+      <label>Carry <input id="carry" type="number" inputmode="numeric" min="1" max="400" required> yards</label><button>Save club</button></form></details>
+  <ul id="clubs"></ul>
+</dialog>
 <main id="home" class="page">
   <h1 id="hello">Welcome</h1>
   <section class="box">
@@ -180,12 +190,7 @@ tr.sub td { font-weight: 700; background: var(--tint); }
   <section class="box" id="account"><p id="who"></p><button id="sign" class="plain"></button></section>
   <section class="box"><h2>My handicap</h2><p id="index"></p><p id="shots" class="soft"></p>
     <small>A guide, not official. Only full 18-hole rounds count.</small></section>
-  <section class="box"><h2>My clubs</h2>
-    <ul id="clubs"></ul>
-    <details id="addClub"><summary>Add or change a club</summary><small>Carry is how far the ball flies before it lands.</small>
-    <form id="clubForm"><label>Club <select id="clubName"></select></label>
-      <label>Carry <input id="carry" type="number" inputmode="numeric" min="1" max="400" required> yards</label><button>Save club</button></form></details>
-  </section>
+  <button id="openClubs" class="box"><h2>My clubs</h2><span id="clubCount" class="soft"></span></button>
   <section class="box"><h2>Past rounds</h2><div id="past"></div></section>
 </main>
 <nav aria-label="Main">
@@ -508,6 +513,8 @@ function drawPast() {
 // 7 iron shows as 7i, 3 wood as 3w, Pitching wedge as PW. Clubs are saved under their full names.
 const short = name => name.replace(/^(\w)\w* wedge$/, "$1W").replace(/ ([whi])(ood|ybrid|ron)$/, "$1");
 function drawClubs() {
+  const n = online.clubs().length;
+  $("clubCount").textContent = `${n || "No"} ${n === 1 ? "club" : "clubs"} ›`;
   $("clubs").innerHTML = online.clubs().map(([name, carry]) => `<li><span>${esc(short(name))}</span><b>${carry}</b>
     <button class="plain" data-club="${esc(name)}" aria-label="Remove ${esc(name)}">Remove</button></li>`).join("") || "<li>No clubs yet.</li>";
 }
@@ -523,6 +530,7 @@ $("clubForm").onsubmit = e => {
   refresh();
 };
 $("clubs").onclick = e => { const name = e.target.dataset.club; if (name) { online.setClub(name, null); refresh(); } };
+$("openClubs").onclick = () => $("bag").showModal();
 $("play").onclick = () => go("course");
 async function signIn() {
   const { error } = await online.signIn();
