@@ -486,7 +486,7 @@ function drawClubs() {
   $("clubs").innerHTML = online.clubs().map(([name, carry]) => `<li><span>${esc(short(name))}</span><b>${carry}</b>
     <button class="plain" data-club="${esc(name)}" aria-label="Remove ${esc(name)}">Remove</button></li>`).join("") || "<li>No clubs yet.</li>";
 }
-const CLUBS = ["Driver", "3 wood", "5 wood", "7 wood", "2 hybrid", "3 hybrid", "4 hybrid", "5 hybrid", "6 hybrid", "2 iron", "3 iron", "4 iron",
+const CLUBS = ["Driver", "3 wood", "5 wood", "7 wood", "Hybrid", "2 hybrid", "3 hybrid", "4 hybrid", "5 hybrid", "6 hybrid", "2 iron", "3 iron", "4 iron",
   "5 iron", "6 iron", "7 iron", "8 iron", "9 iron", "Pitching wedge", "Gap wedge", "Sand wedge", "Lob wedge"];
 $("clubName").innerHTML = CLUBS.map(c => `<option value="${c}">${short(c)}</option>`).join("");
 // Saving a club you already have changes its carry.
