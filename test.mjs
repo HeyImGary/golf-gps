@@ -127,8 +127,8 @@ assert.deepEqual([st.holes["west-end"][0], st.holes["west-end"].length], [{ hole
 assert.deepEqual([roundStats([], all).best, roundStats([], all).average], [null, null]);
 
 const names = par => Array.from({ length: 9 }, (_, i) => scoreName(i + 1, par)).join();
-assert.equal(names(3), "Hole in one,Birdie,Par,Bogey,Double bogey,Triple bogey,,,");
-assert.equal(names(5), "Hole in one,Albatross,Eagle,Birdie,Par,Bogey,Double bogey,Triple bogey,");
+assert.equal(names(3), "Hole in one,Birdie,Par,Bogey,Double,Triple,,,");
+assert.equal(names(5), "Hole in one,Albatross,Eagle,Birdie,Par,Bogey,Double,Triple,");
 
 // The weather for a round: light from 8:24am to 3:50pm, rain from 1pm.
 const at = (h, m = 0, d = 25) => new Date(2026, 11, d, h, m).getTime();

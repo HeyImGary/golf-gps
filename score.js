@@ -75,4 +75,4 @@ export function handicaps(rounds, courses) {
 
 // What a score is called on a hole, or "" past a triple bogey.
 export const scoreName = (strokes, par) => strokes === 1 ? "Hole in one"
-  : { "-3": "Albatross", "-2": "Eagle", "-1": "Birdie", 0: "Par", 1: "Bogey", 2: "Double bogey", 3: "Triple bogey" }[strokes - par] ?? "";
+  : { "-3": "Albatross", "-2": "Eagle", "-1": "Birdie", 0: "Par", 1: "Bogey", 2: "Double", 3: "Triple" }[strokes - par] ?? "";
