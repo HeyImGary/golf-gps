@@ -125,6 +125,7 @@ th { font-size: 12px; font-weight: 500; color: var(--soft); }
 td, th { border-bottom: 1px solid var(--line); padding: 2px; height: 34px; }
 dialog td button { width: 100%; min-height: 40px; padding: 0; background: none; }
 td small { display: block; font-size: 11px; line-height: 1.1; }
+tr.sub small { display: inline; font-size: 12px; font-weight: 600; }
 tr.sub td { font-weight: 700; background: var(--tint); }
 </style>
 </head>
@@ -164,7 +165,6 @@ tr.sub td { font-weight: 700; background: var(--tint); }
 <dialog id="round" aria-labelledby="roundTitle">
   <form method="dialog"><h2 id="roundTitle">My round</h2><button class="plain">Close</button></form>
   <p id="sum"></p>
-  <ol id="board"></ol>
   <div class="scroll"><table id="rows"></table></div>
   <button class="go" data-do="finish">Finish and save round</button>
 </dialog>
@@ -457,17 +457,18 @@ function groupTable(group, links) {
   const names = Object.fromEntries(group.map(q => [q.user_id, first(q.name)]));
   const cell = (q, n) => { const by = q.entered[n]?.by; // say who typed it, if it wasn't the player
     return `<td>${q.scores[n] ?? "–"}${q.scores[n] && by !== q.user_id && names[by] ? `<small>by ${esc(names[by])}</small>` : ""}</td>`; };
+  const sub = (name, from, to) => `<tr class="sub"><td>${name}</td><td></td><td></td>${group.map(q => { const t = total(cardOf(q).slice(from, to), q.scores);
+    return `<td>${t.holes ? `${t.strokes} <small>${toParText(t.toPar)}</small>` : "–"}</td>`; }).join("")}</tr>`;
   const half = (name, from) => cardOf(group[0]).slice(from, from + 9).map(h => `<tr><td>${links ? `<button data-hole="${h.hole}" aria-label="Go to hole ${h.hole}">${h.hole}</button>` : h.hole}</td>
     <td>${h.par}</td><td>${h.si}</td>${group.map(q => cell(q, h.hole)).join("")}</tr>`).join("")
-    + `<tr class="sub"><td>${name}</td><td></td><td></td>${group.map(q => `<td>${total(cardOf(q).slice(from, from + 9), q.scores).strokes || "–"}</td>`).join("")}</tr>`;
-  return `<thead><tr><th>Hole</th><th>Par</th><th>SI</th>${group.map(q => `<th>${esc(first(q.name))}</th>`).join("")}</tr></thead><tbody>${half("Out", 0)}${half("In", 9)}</tbody>`;
+    + sub(name, from, from + 9);
+  return `<thead><tr><th>Hole</th><th>Par</th><th>SI</th>${group.map(q => `<th>${esc(first(q.name))}</th>`).join("")}</tr></thead><tbody>${half("Out", 0)}${half("In", 9)}${sub("Total", 0, 18)}</tbody>`;
 }
 // Who's winning.
 const board = () => live.cards.map(q => ({ q, t: total(cardOf(q), q.scores) })).sort((a, b) => !a.t.holes - !b.t.holes || a.t.toPar - b.t.toPar)
   .map(({ q, t }) => `<li><b>${esc(first(q.name))}</b>: ${thru(t)}${q.finished ? ", finished" : ""}</li>`).join("");
 function drawTogether() {
   const state = live ? "in" : online.user ? "alone" : "out";
-  $("board").innerHTML = live ? board() : "";
   if (state === "alone" && $("together").dataset.state === state) return; // don't wipe a code being typed
   $("together").dataset.state = state;
   if (state === "out") $("together").innerHTML = `<h2>Play with friends</h2><p class="soft">${join ? "A friend has invited you to a round. Sign in to join." : "Sign in to play together and see each other's scores."}</p><button class="go" data-do="signIn">Sign in with Google</button>`;
