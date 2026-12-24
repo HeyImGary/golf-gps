@@ -9,12 +9,10 @@ export const toParText = n => n === 0 ? "Level" : n > 0 ? "+" + n : "−" + -n;
 
 // Handicaps, following the World Handicap System's Rules of Handicapping (rule numbers below). A guide, not an official one:
 // it leaves out the daily playing conditions, which only the official system knows.
-// Course and slope ratings from the club's 2026 card: men's for Blue, White and Yellow, ladies' for Red.
-const RATINGS = { Blue: [69.6, 124], White: [69.1, 122], Yellow: [68.1, 120], Red: [71.6, 126] };
 const tenth = n => Math.round(n * 10 + 1e-6) / 10; // the bit extra stops 21.85 being stored as 21.8499 and going down
-// Shots you get for the round (6.1a). Below 0 means you give shots back.
-export const courseHandicap = (index, tees, card) =>
-  Math.round(index * RATINGS[tees][1] / 113 + RATINGS[tees][0] - card.reduce((sum, h) => sum + h.par, 0) + 1e-6);
+// Shots you get for the round (6.1a). Below 0 means you give shots back. A course has ratings and cards for each colour of tee.
+export const courseHandicap = (index, { ratings, cards }, tees) =>
+  Math.round(index * ratings[tees][1] / 113 + ratings[tees][0] - cards[tees].reduce((sum, h) => sum + h.par, 0) + 1e-6);
 // Shots you get on one hole. Stroke index 1 gets the first; when giving back, 18 goes first.
 export const shotsOn = (h, shots) => Math.floor(shots / 18) + (h.si <= (shots % 18 + 18) % 18 ? 1 : 0);
 // Stableford: 2 points for par after your shots.
@@ -25,14 +23,14 @@ const USED = [0, 0, 0, 1, 1, 1, 2, 2, 2, 3, 3, 3, 4, 4, 4, 5, 5, 6, 6, 7, 8]; //
 const EXTRA = { 3: -2, 4: -1, 6: -1 };
 // Goes through your rounds in order. Gives your handicap now, how many rounds counted, and what it was before each round.
 // shortcut: only full 18-hole rounds count, add 9-hole ones if the club publishes ratings for each nine
-export function handicaps(rounds, cards) {
+export function handicaps(rounds, courses) {
   let index = null, best = [], counted = 0, lastDate;
   const before = new Map(), history = [];
   for (const r of [...rounds].sort((a, b) => a.date - b.date)) {
     before.set(r, index);
-    const card = cards[r.tees], [rating, slope] = RATINGS[r.tees];
+    const course = courses[r.course], card = course.cards[r.tees], [rating, slope] = course.ratings[r.tees];
     if (!card.every(h => r.scores[h.hole])) continue;
-    const shots = index === null ? null : courseHandicap(index, r.tees, card);
+    const shots = index === null ? null : courseHandicap(index, course, r.tees);
     // The most a hole can count for: par + 5 at first, then two over par after your shots (3.1)
     const gross = card.reduce((sum, h) => sum + Math.min(r.scores[h.hole], h.par + (shots === null ? 5 : Math.min(5, 2 + shotsOn(h, shots)))), 0);
     const diff = tenth((gross - rating) * 113 / slope);

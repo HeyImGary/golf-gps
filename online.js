@@ -26,7 +26,7 @@ function cards() {
       const [id, hole] = key.split(":");
       if (id === c.id) if (strokes) scores[hole] = strokes; else delete scores[hole];
     }
-    return { ...c, scores };
+    return { course: "west-end", ...c, scores }; // a copy saved before there were other courses has no course
   });
 }
 const others = (all, card) => card.game_id ? all.filter(c => c.game_id === card.game_id && c.id !== card.id) : [];
@@ -39,7 +39,7 @@ export function live() {
 export function pastRounds() {
   const all = cards(), done = all.filter(c => mine(c) && c.finished), ids = new Set(done.map(r => r.id));
   return [...done.map(r => ({ ...r, others: others(all, r) })),
-    ...waiting().filter(r => !ids.has(r.id)).map(r => ({ ...r, others: [], waiting: true }))].sort((a, b) => b.date - a.date);
+    ...waiting().filter(r => !ids.has(r.id)).map(r => ({ course: "west-end", ...r, others: [], waiting: true }))].sort((a, b) => b.date - a.date);
 }
 
 const bag = (saved, edits) => Object.fromEntries(Object.entries({ ...saved, ...edits }).filter(([, carry]) => carry));
@@ -58,7 +58,7 @@ async function send() {
   if (rounds.length) {
     write("rounds", rounds);
     check(await client.from("rounds").upsert(
-      rounds.map(r => ({ id: r.id, played_at: new Date(r.date).toISOString(), tees: r.tees, scores: r.scores })),
+      rounds.map(r => ({ id: r.id, played_at: new Date(r.date).toISOString(), course: r.course ?? "west-end", tees: r.tees, scores: r.scores })),
       { onConflict: "id", ignoreDuplicates: true }));
   }
   for (const [key, edit] of Object.entries(read("edits", {}))) {
@@ -75,7 +75,7 @@ async function send() {
   write("clubs", saved);
   write("clubEdits", Object.fromEntries(Object.entries(read("clubEdits", {})).filter(([name, carry]) => edits[name] !== carry))); // keep any made meanwhile
   // shortcut: the server gives 1,000 cards at most, load in pages if anyone ever gets near that
-  const rows = check(await client.from("rounds").select("id, user_id, name, played_at, tees, scores, entered, finished, game_id, games(code)")
+  const rows = check(await client.from("rounds").select("id, user_id, name, played_at, course, tees, scores, entered, finished, game_id, games(code)")
     .order("played_at", { ascending: false }));
   if (user?.id !== me) return;
   write("me", me);
@@ -109,8 +109,8 @@ export function setClub(name, carry) {
   sync();
 }
 // These need signal, and throw if it doesn't work.
-export async function startGame(tees, scores) { check(await client.rpc("start_game", { tees, scores })); await sync(); }
-export async function joinGame(code, tees, scores) { check(await client.rpc("join_game", { code, tees, scores })); await sync(); }
+export async function startGame(tees, scores, course) { check(await client.rpc("start_game", { tees, scores, course })); await sync(); }
+export async function joinGame(code, tees, scores, course) { check(await client.rpc("join_game", { code, tees, scores, course })); await sync(); }
 export async function setTees(tees) { check(await client.from("rounds").update({ tees }).eq("id", live().mine.id)); await sync(); }
 export async function finishGame() {
   if (!await sync() || Object.keys(read("edits", {})).length) throw Error("Scores not sent yet");

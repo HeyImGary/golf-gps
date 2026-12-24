@@ -1,16 +1,17 @@
 # Golf GPS
 
-A free golf GPS and scorecard web app for one course, Halifax West End. It has no build step: `index.html` is the app.
+A free golf GPS and scorecard web app for Halifax West End and Outlane. It has no build step: `index.html` is the app.
 
-- `python build_course.py` refreshes `course.json` from OpenStreetMap
-- `python build_heights.py` refreshes `heights.json`
+- `python build_course.py west-end` (or `outlane`) refreshes a course from OpenStreetMap
+- `python build_heights.py west-end` (or `outlane`) refreshes its heights
+- `courses.js` lists the courses, their files and their ratings
 - `node test.mjs` runs the checks
 
 ## Data
 
-- `course.json`: © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), available under the [ODbL](https://opendatacommons.org/licenses/odbl/1-0/)
-- `heights.json`: © Environment Agency copyright and/or database right. [Open Government Licence v3](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/)
+- `course.json`, `outlane-course.json`: © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), available under the [ODbL](https://opendatacommons.org/licenses/odbl/1-0/)
+- `heights.json`, `outlane-heights.json`: © Environment Agency copyright and/or database right. [Open Government Licence v3](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/)
 - Weather: [Open-Meteo](https://open-meteo.com/) (CC BY 4.0)
-- `scorecard.json`: from the club's 2026 card
+- `scorecard.json`: from the club's 2026 card. `outlane-scorecard.json`: from the card on Outlane's website (picture dated 2018)
 
-"Playing" yards are a rule of thumb, not a measurement. Not connected with the club.
+"Playing" yards are a rule of thumb, not a measurement. Not connected with either club.

@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { greenYards, middleOf, nearestHole, bearing, halfway, heightAt, playsLike, suggestClub, yards } from "./geo.js";
 const near = (a, b, tol) => assert.ok(Math.abs(a - b) < tol, `${a} is not close to ${b}`);
 import { total, toParText, courseHandicap, shotsOn, points, handicaps } from "./score.js";
+import { COURSES } from "./courses.js";
 const read = f => JSON.parse(readFileSync(new URL(f, import.meta.url)));
 
 // A 20 yard square green, 100 yards north of the golfer.
@@ -62,10 +63,30 @@ for (const h of holes) {
   const d = greenYards(h.line[0], h.green);
   assert.ok(d.front < d.middle && d.middle < d.back && d.back - d.front < 70, `hole ${h.n}`);
 }
+// Outlane, against the totals printed on the club's card.
+const outlane = { ...COURSES.outlane, cards: read("./outlane-scorecard.json") }, out = read("./outlane-course.json").holes, hills = read("./outlane-heights.json");
+const outPrinted = { White: [2962, 2910, 71], Yellow: [2792, 2690, 70], Red: [2587, 2503, 70] };
+for (const [tee, c] of Object.entries(outlane.cards)) {
+  const sum = (hs, k) => hs.reduce((a, h) => a + h[k], 0);
+  assert.deepEqual([sum(c.slice(0, 9), "yards"), sum(c.slice(9), "yards"), sum(c, "par")], outPrinted[tee], tee);
+  assert.deepEqual(c.map(h => h.si).sort((a, b) => a - b), c.map(h => h.hole), tee);
+}
+assert.deepEqual(out.map(h => h.n), outlane.cards.White.map(h => h.hole));
+for (const h of out) {
+  const d = greenYards(h.line[0], h.green), white = [h.tees?.White ?? h.line[0], ...h.line.slice(1)];
+  assert.ok(d.front < d.middle && d.middle < d.back && d.back - d.front < 70, `Outlane hole ${h.n}`);
+  for (const p of [...white, ...h.green]) assert.ok(heightAt(p, hills) > 170, `no height on Outlane hole ${h.n}`);
+  if (h.n !== 13) near(white.reduce((sum, p, i) => sum + (i ? yards(white[i - 1], p) : 0), 0), outlane.cards.White[h.n - 1].yards, 16); // 13's white tee isn't on the map
+}
+// The phone must save every course, or it won't open with no signal.
+const worker = readFileSync(new URL("./sw.js", import.meta.url), "utf8");
+for (const f of ["courses.js", ...Object.values(COURSES).flatMap(c => c.files)]) assert.ok(worker.includes(`"${f}"`), f);
+
 // Handicap. White: rating 69.1, slope 122, par 69. over(n) is a full round n over par, one extra shot a hole.
-const over = (n, day, tees = "White") => ({ date: day * 864e5, tees,
+const all = { "west-end": { ...COURSES["west-end"], cards }, outlane };
+const over = (n, day, tees = "White") => ({ date: day * 864e5, course: "west-end", tees,
   scores: Object.fromEntries(cards[tees].map((h, i) => [h.hole, h.par + Math.floor(n / 18) + (i < n % 18 ? 1 : 0)])) });
-const index = list => handicaps(list.map((n, i) => over(n, i)), cards).index;
+const index = list => handicaps(list.map((n, i) => over(n, i)), all).index;
 const d = n => Math.round((69 + n - 69.1) * 1130 / 122) / 10; // worked out from the rule, for scores with no hole over the limit
 assert.equal(index([18, 20]), null);
 assert.equal(index([18, 20, 22]), Math.round((d(18) - 2) * 10) / 10); // 3 rounds: best one, less 2
@@ -74,22 +95,26 @@ assert.equal(index([18, 20, 22, 21, 19]), d(18));
 near(index([18, 20, 22, 21, 19, 23]), (d(18) + d(19)) / 2 - 1, 0.051);
 near(index([18, 20, 22, 21, 19, 23, 23]), (d(18) + d(19)) / 2, 0.051);
 near(index(Array(20).fill(18)), d(18), 1e-9);
-near(handicaps([10, ...Array(20).fill(18)].map((n, i) => over(n, i * 400)), cards).index, d(18), 1e-9); // only the last 20 count
+near(handicaps([10, ...Array(20).fill(18)].map((n, i) => over(n, i * 400)), all).index, d(18), 1e-9); // only the last 20 count
 const partRound = over(18, 9); delete partRound.scores[18];
-assert.equal(handicaps([over(18, 1), over(18, 2), partRound], cards).counted, 2);
+assert.equal(handicaps([over(18, 1), over(18, 2), partRound], all).counted, 2);
 const wild = over(18, 1); wild.scores[1] = 30; // par 3, so it counts as 8, which is 4 more than the 4 in over(18)
-assert.equal(handicaps([wild, over(40, 2), over(40, 3)], cards).index, Math.round((d(22) - 2) * 10) / 10);
+assert.equal(handicaps([wild, over(40, 2), over(40, 3)], all).index, Math.round((d(22) - 2) * 10) / 10);
 // 7 or more better than your handicap takes 1 off every round, 10 or more takes 2
 near(index([18, 18, 18, 18, 18, 10]), (d(18) + d(10)) / 2 - 1 - 1, 0.051);
 near(index([18, 18, 18, 18, 18, 6]), (d(18) + d(6)) / 2 - 1 - 2, 0.051);
 // Going up: half of anything over 3, and never more than 5 above your lowest in the last year, here d(9) - 2 after 3 rounds.
-const slump = (n, gap = 1) => handicaps([...Array(20).fill(9), ...Array(n).fill(26)].map((n, i) => over(n, i * gap)), cards).index, low = d(9) - 2;
+const slump = (n, gap = 1) => handicaps([...Array(20).fill(9), ...Array(n).fill(26)].map((n, i) => over(n, i * gap)), all).index, low = d(9) - 2;
 near(slump(12), d(9), 1e-9);
 near(slump(13), low + 3 + ((7 * d(9) + d(26)) / 8 - low - 3) / 2, 0.051);
 near(slump(20), low + 5, 1e-9);
 assert.ok(slump(20, 60) > low + 5); // that lowest is over a year old by now
 assert.equal(index(Array(5).fill(90)), 54);
-assert.deepEqual([courseHandicap(18, "White", card), courseHandicap(18, "Red", cards.Red), courseHandicap(-2, "White", card)], [20, 22, -2]);
+// The same scores at Outlane, 90 shots each: (90 - 69.2) x 113 / 124 = 19.0
+const there = [1, 2, 3].map(day => ({ date: day * 864e5, course: "outlane", tees: "White", scores: Object.fromEntries(outlane.cards.White.map((h, i) => [h.hole, h.par + 1 + (i === 0)])) }));
+assert.equal(handicaps(there, all).index, 17);
+assert.equal(courseHandicap(17, outlane, "White"), 17);
+assert.deepEqual([courseHandicap(18, all["west-end"], "White"), courseHandicap(18, all["west-end"], "Red"), courseHandicap(-2, all["west-end"], "White")], [20, 22, -2]);
 assert.deepEqual([[1, 0], [1, 1], [2, 1], [18, 18], [2, 20], [3, 20], [18, -1], [17, -1]].map(([si, n]) => shotsOn({ si }, n)), [0, 1, 0, 1, 2, 1, -1, 0]);
 assert.deepEqual([points(card, over(0, 1).scores, 0), points(card, over(18, 1).scores, 18), points(card, { 1: 9 }, 0)], [36, 36, 0]);
 

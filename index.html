@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>West End Golf</title>
+<title>Golf GPS</title>
 <link rel="icon" href="data:,">
 <style>
 :root { --green: #1d6b3a; --ink: #18241a; --soft: #5d6b5f; --line: #e3e8e1; --tint: #edf3ec; --glass: rgb(18 24 18 / .74); }
@@ -88,6 +88,7 @@ h2 { font-size: 16px; }
 .page button.go, dialog button.go { background: var(--green); color: #fff; width: 100%; }
 .page button.plain, dialog button.plain { background: none; padding: 0 4px; font-weight: 500; }
 .page button:disabled, dialog button:disabled { opacity: .45; }
+select:disabled { opacity: 1; border-color: transparent; padding-left: 0; appearance: none; font-weight: 600; } /* can't change course mid-round */
 select, input { font: inherit; font-size: 16px; color: inherit; min-height: 44px; padding: 0 10px; background: #fff; border: 1px solid #8a978b; border-radius: 10px; }
 #joinCode { width: 7.5em; text-transform: uppercase; }
 #carry { width: 5em; }
@@ -164,9 +165,9 @@ tr.sub td { font-weight: 700; background: var(--tint); }
 </dialog>
 <main id="home" class="page">
   <h1 id="hello">Welcome</h1>
-  <p class="soft">Halifax West End</p>
   <section class="box">
-    <div class="row"><h2 id="nowTitle"></h2><label>Tees <select id="tees"></select></label></div>
+    <h2 id="nowTitle"></h2>
+    <div class="row"><select id="where" aria-label="Course"></select><select id="tees" aria-label="Tees"></select></div>
     <p id="now" class="soft"></p>
     <button id="play" class="go"></button>
     <button id="done" class="plain" data-do="finish">Finish round</button>
@@ -204,13 +205,14 @@ addEventListener("error", async e => {
 <script src="supabase.js"></script>
 <script type="module">
 import * as online from "./online.js";
+import { COURSES } from "./courses.js";
 import { total, toParText, courseHandicap, points, handicaps } from "./score.js";
 import { toXY, fromXY, yards, greenYards, middleOf, nearestHole, yardsToLine, bearing, halfway, heightAt, playsLike, suggestClub } from "./geo.js";
 const esc = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt()};`);
 const first = name => name.split(" ")[0];
 const $ = id => document.getElementById(id);
 const get = async f => { const r = await fetch(f); if (!r.ok) throw Error(f); return r; };
-let course, cards, card, key, heights, hole, me = null, gpsMsg = "Looking for GPS…", found = false;
+let courses, course, card, key, hole, me = null, gpsMsg = "Looking for GPS…", found = false;
 let target = null, map, marks, weather = null, heading = 0;
 // Your scores for the round you're playing, kept on this phone: { hole number: strokes }
 const saved = (name, empty) => JSON.parse(localStorage.getItem(name)) ?? empty;
@@ -218,7 +220,8 @@ let scores = saved("scores", {});
 let live = null, picked = null; // the shared round you're in, and whose card + and − change (null is yours)
 let join = null, askedToSignIn = false; // the code from a friend's link
 // Tees and greens you've dragged, kept on this phone: { hole number: { tee: [lat, lon], green: [lat moved, lon moved] } }
-const moves = saved("moves", {});
+let moves = {};
+const movesKey = () => course.id === "west-end" ? "moves" : "moves-" + course.id;
 
 // Puts a hole's tee and green where you dragged them, or back on the map's own spots.
 function place(h) {
@@ -229,7 +232,7 @@ function place(h) {
 }
 function move(change) {
   if (change) moves[hole.n] = { ...moves[hole.n], ...change }; else delete moves[hole.n];
-  localStorage.setItem("moves", JSON.stringify(moves));
+  localStorage.setItem(movesKey(), JSON.stringify(moves));
   place(hole);
   draw();
 }
@@ -302,7 +305,7 @@ function draw() {
   $("card").textContent = `Par ${c.par} · SI ${c.si}`;
   const p = player(), shots = p.scores[n];
   $("strokes").textContent = shots ?? "–";
-  $("vs").textContent = shots ? toParText(shots - cards[p.tees][n - 1].par) : "Score";
+  $("vs").textContent = shots ? toParText(shots - course.cards[p.tees][n - 1].par) : "Score";
   $("players").hidden = !live;
   $("players").innerHTML = (live?.cards ?? []).map(q => `<button data-card="${q.id}" aria-pressed="${q.id === p.id}">${esc(q === live.mine ? "Me" : first(q.name))} ${q.scores[n] ?? "–"}</button>`).join("");
   $("length").textContent = `${Math.round(yards(tee, end))} yds`;
@@ -315,7 +318,7 @@ function draw() {
   $("msg").hidden = here && !d.onGreen && me.acc <= 15; // nothing to say when it's working well
 
   const fresh = weather && Date.now() - weather.time < 3600e3;
-  const climb = (heightAt(end, heights) - heightAt(from, heights)) * 1.09361, rise = climb || 0; // off the survey: no slope
+  const climb = (heightAt(end, course.heights) - heightAt(from, course.heights)) * 1.09361, rise = climb || 0; // off the survey: no slope
   $("playing").hidden = d.onGreen;
   const plays = Math.round(playsLike(d.middle, rise, bearing(from, end), fresh ? weather : null));
   $("plays").textContent = plays;
@@ -347,10 +350,10 @@ function draw() {
   }
 }
 
-// Holes 17 and 18 are 2 and 3 played again, so once you've scored hole 4 or later, you must be on the second go.
+// At West End, holes 17 and 18 are 2 and 3 played again, so once you've scored hole 4 or later, you must be on the second go.
 const holeHere = () => {
   const h = nearestHole(me.pt, course.holes), again = Object.keys(live?.mine.scores ?? scores).some(n => n >= 4);
-  return again && (h.n === 2 || h.n === 3) ? course.holes[h.n + 14] : h;
+  return course.id === "west-end" && again && (h.n === 2 || h.n === 3) ? course.holes[h.n + 14] : h;
 };
 const show = h => { found = true; if (h !== hole) target = picked = null; hole = h; frame(); draw(); };
 $("prev").onclick = () => show(course.holes.at(hole.n - 2));
@@ -359,7 +362,7 @@ $("reset").onclick = () => { target = null; move(null); frame(); };
 // The card + and − change: whoever is picked in a shared round, or yours.
 const player = () => live ? live.cards.find(q => q.id === picked) ?? live.mine : { scores, tees: $("tees").value };
 function setScore(step) {
-  const p = player(), now = p.scores[hole.n], next = now ? now + step : cards[p.tees][hole.n - 1].par; // the first tap gives you par
+  const p = player(), now = p.scores[hole.n], next = now ? now + step : course.cards[p.tees][hole.n - 1].par; // the first tap gives you par
   if (next > 30) return;
   if (p.finished) return alert(`${first(p.name)} has finished, so that card can't be changed.`);
   if (live) return online.setScore(p.id, hole.n, next || null), refresh();
@@ -378,14 +381,31 @@ function go(tab) {
   if (tab === "course" && !courseOpened) { courseOpened = true; openCourse(); }
 }
 document.querySelector("nav").onclick = e => { const b = e.target.closest("button"); if (b) { go(b.dataset.tab); online.sync(); } };
+const cardOf = r => courses[r.course].cards[r.tees];
+// Switches everything over to a course.
+function useCourse(id) {
+  if (course?.id === id) return;
+  course = courses[id] ?? courses["west-end"];
+  moves = saved(movesKey(), {});
+  hole = course.holes[0];
+  target = picked = weather = null;
+  found = false; // so GPS picks the hole again
+  $("where").value = course.id;
+  $("tees").innerHTML = Object.keys(course.cards).map(t => `<option>${t}</option>`).join("");
+  getWeather();
+}
 // Something changed online, or on this phone.
 function refresh() {
   const was = live;
   live = online.live();
-  if (!was !== !live) frame(); // the row of names needs room
-  $("tees").value = live?.mine.tees ?? localStorage.getItem("tees") ?? "White";
-  card = cards[$("tees").value];
+  const before = course;
+  if (live) localStorage.setItem("course", live.mine.course);
+  useCourse(localStorage.getItem("course") ?? "west-end");
+  const tees = live?.mine.tees ?? localStorage.getItem("tees");
+  $("tees").value = course.cards[tees] ? tees : "White";
+  card = course.cards[$("tees").value];
   course.holes.forEach(place); // some tees start from a different spot
+  if (course !== before || !was !== !live) frame(); // the row of names needs room
   draw();
   drawRound();
   drawPast();
@@ -423,13 +443,13 @@ function groupTable(group, links) {
   const names = Object.fromEntries(group.map(q => [q.user_id, first(q.name)]));
   const cell = (q, n) => { const by = q.entered[n]?.by; // say who typed it, if it wasn't the player
     return `<td>${q.scores[n] ?? "–"}${q.scores[n] && by !== q.user_id && names[by] ? `<small>by ${esc(names[by])}</small>` : ""}</td>`; };
-  const half = (name, from) => cards[group[0].tees].slice(from, from + 9).map(h => `<tr><td>${links ? `<button data-hole="${h.hole}" aria-label="Go to hole ${h.hole}">${h.hole}</button>` : h.hole}</td>
+  const half = (name, from) => cardOf(group[0]).slice(from, from + 9).map(h => `<tr><td>${links ? `<button data-hole="${h.hole}" aria-label="Go to hole ${h.hole}">${h.hole}</button>` : h.hole}</td>
     <td>${h.par}</td><td>${h.si}</td>${group.map(q => cell(q, h.hole)).join("")}</tr>`).join("")
-    + `<tr class="sub"><td>${name}</td><td></td><td></td>${group.map(q => `<td>${total(cards[q.tees].slice(from, from + 9), q.scores).strokes || "–"}</td>`).join("")}</tr>`;
+    + `<tr class="sub"><td>${name}</td><td></td><td></td>${group.map(q => `<td>${total(cardOf(q).slice(from, from + 9), q.scores).strokes || "–"}</td>`).join("")}</tr>`;
   return `<thead><tr><th>Hole</th><th>Par</th><th>SI</th>${group.map(q => `<th>${esc(first(q.name))}</th>`).join("")}</tr></thead><tbody>${half("Out", 0)}${half("In", 9)}</tbody>`;
 }
 // Who's winning.
-const board = () => live.cards.map(q => ({ q, t: total(cards[q.tees], q.scores) })).sort((a, b) => !a.t.holes - !b.t.holes || a.t.toPar - b.t.toPar)
+const board = () => live.cards.map(q => ({ q, t: total(cardOf(q), q.scores) })).sort((a, b) => !a.t.holes - !b.t.holes || a.t.toPar - b.t.toPar)
   .map(({ q, t }) => `<li><b>${esc(first(q.name))}</b>: ${thru(t)}${q.finished ? ", finished" : ""}</li>`).join("");
 function drawTogether() {
   const state = live ? "in" : online.user ? "alone" : "out";
@@ -443,21 +463,22 @@ function drawTogether() {
     <div class="row"><button data-do="share">Send link</button><button class="plain" data-do="leave">Leave round</button></div>`;
 }
 // What your shots make of a score, once you have a handicap.
-function withShots(tees, scores, index) {
+function withShots(r, index) {
   if (index === null) return "";
-  const card = cards[tees], shots = courseHandicap(index, tees, card), t = total(card, scores);
+  const { scores } = r, card = cardOf(r), shots = courseHandicap(index, courses[r.course], r.tees), t = total(card, scores);
   return `${points(card, scores, shots)} points${t.holes === 18 ? `, net ${t.strokes - shots}` : ""}`;
 }
 function drawRound() {
-  const { index, counted } = handicaps(online.pastRounds(), cards), shots = index !== null && courseHandicap(index, $("tees").value, card);
+  const { index, counted } = handicaps(online.pastRounds(), courses), shots = index !== null && courseHandicap(index, course, $("tees").value);
   $("index").textContent = index === null ? "" : index < 0 ? "+" + -index : index.toFixed(1); // better than 0 is written with a plus
   $("shots").textContent = index === null ? `Finish ${3 - counted} more full ${counted === 2 ? "round" : "rounds"} to see your handicap.`
-    : `Off the ${$("tees").value} tees you ${shots < 0 ? "give back" : "get"} ${Math.abs(shots)} ${Math.abs(shots) === 1 ? "shot" : "shots"}.`;
+    : `${course.name}, ${$("tees").value} tees: you ${shots < 0 ? "give back" : "get"} ${Math.abs(shots)} ${Math.abs(shots) === 1 ? "shot" : "shots"}.`;
   const all = total(card, live?.mine.scores ?? scores);
   drawTogether();
-  $("sum").textContent = `${$("tees").value} tees. ${all.holes ? (live ? "You: " : "") + summary(all) + (index === null ? "" : ". " + withShots($("tees").value, live?.mine.scores ?? scores, index)) : "No scores yet"}`;
+  $("sum").textContent = `${course.name}, ${$("tees").value} tees. ${all.holes ? (live ? "You: " : "") + summary(all) + (index === null ? "" : ". " + withShots(live?.mine ?? { course: course.id, tees: $("tees").value, scores }, index)) : "No scores yet"}`;
   for (const b of document.querySelectorAll("[data-do=finish]")) b.disabled = !all.holes;
   const playing = live || all.holes;
+  $("where").disabled = !!playing;
   $("nowTitle").textContent = playing ? "Your round" : "Start a round";
   $("now").textContent = playing ? (all.holes ? summary(all) : "No scores yet") : "";
   $("play").textContent = playing ? "Continue round" : "Play on my own";
@@ -473,12 +494,12 @@ function drawPast() {
     : "Sign in to keep your rounds safe if you lose your phone.";
   $("sign").textContent = user ? "Sign out" : "Sign in";
   const open = new Set([...$("past").querySelectorAll("details[open]")].map(d => d.dataset.id));
-  const past = online.pastRounds(), { before } = handicaps(past, cards);
-  $("past").innerHTML = past.map(r => { const t = total(cards[r.tees], r.scores); return `<details data-id="${r.id}"${open.has(r.id) ? " open" : ""}>
+  const past = online.pastRounds(), { before } = handicaps(past, courses);
+  $("past").innerHTML = past.map(r => { const t = total(cardOf(r), r.scores); return `<details data-id="${r.id}"${open.has(r.id) ? " open" : ""}>
     <summary><span><b>${new Date(r.date).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}</b>
-      <small>${[r.tees + " tees", r.others.length && "with " + r.others.map(q => esc(first(q.name))).join(", "), r.waiting && "only on this phone"].filter(Boolean).join(" · ")}</small></span>
-      <span><b>${t.strokes} (${toParText(t.toPar)})</b><small>${[t.holes < 18 && `${t.holes} ${t.holes === 1 ? "hole" : "holes"}`, before.get(r) !== null && withShots(r.tees, r.scores, before.get(r))].filter(Boolean).join(" · ")}</small></span></summary>
-    <div class="scroll"><table>${r.others.length ? groupTable([r, ...r.others]) : table(cards[r.tees], r.scores)}</table></div><button class="plain" data-remove="${r.id}">Delete this round</button></details>`; }).join("") || "<p class=\"soft\">No rounds yet.</p>";
+      <small>${[courses[r.course].name, r.tees + " tees", r.others.length && "with " + r.others.map(q => esc(first(q.name))).join(", "), r.waiting && "only on this phone"].filter(Boolean).join(" · ")}</small></span>
+      <span><b>${t.strokes} (${toParText(t.toPar)})</b><small>${[t.holes < 18 && `${t.holes} ${t.holes === 1 ? "hole" : "holes"}`, before.get(r) !== null && withShots(r, before.get(r))].filter(Boolean).join(" · ")}</small></span></summary>
+    <div class="scroll"><table>${r.others.length ? groupTable([r, ...r.others]) : table(cardOf(r), r.scores)}</table></div><button class="plain" data-remove="${r.id}">Delete this round</button></details>`; }).join("") || "<p class=\"soft\">No rounds yet.</p>";
 }
 // 7 iron shows as 7i, 3 wood as 3w, Pitching wedge as PW. Clubs are saved under their full names.
 const short = name => name.replace(/^(\w)\w* wedge$/, "$1W").replace(/ ([whi])(ood|ybrid|ron)$/, "$1");
@@ -514,17 +535,18 @@ async function tryIt(job) {
 }
 // Scores already typed can come into the shared round, or be saved as a round of their own.
 async function shareRound(begin) {
-  const n = total(card, scores).holes;
+  const n = total(card, scores).holes, round = { course: course.id, tees: $("tees").value, scores };
   const bring = n && confirm(`You already have scores for ${n} ${n === 1 ? "hole" : "holes"}. Bring them into this round?\n\nOK brings them in. Cancel saves them on your profile.`);
-  if (!await tryIt(() => begin($("tees").value, bring ? scores : {}))) return false;
-  if (n && !bring) online.keep({ date: Date.now(), tees: $("tees").value, scores });
+  if (!await tryIt(() => begin(round.tees, bring ? scores : {}, round.course))) return false;
+  // Scores from a different course can't come into the round, so they're kept as a round of their own too.
+  if (n && (!bring || online.live()?.mine.course !== round.course)) online.keep({ date: Date.now(), ...round });
   scores = {};
   localStorage.setItem("scores", "{}");
   picked = null;
   online.sync();
   return true;
 }
-const joinRound = async code => { if (await shareRound((tees, own) => online.joinGame(code, tees, own))) go("course"); };
+const joinRound = async code => { if (await shareRound((tees, own, from) => online.joinGame(code, tees, own, from))) go("course"); };
 $("together").onsubmit = e => { e.preventDefault(); joinRound($("joinCode").value); };
 $("together").onclick = async e => {
   const what = e.target.dataset.do;
@@ -543,6 +565,7 @@ $("past").onclick = async e => {
   try { await online.remove(round); } catch { alert("Couldn't delete it. Check your signal and try again."); }
   drawPast();
 };
+$("where").onchange = e => { localStorage.setItem("course", e.target.value); refresh(); };
 $("tees").onchange = async e => {
   localStorage.setItem("tees", e.target.value);
   if (live) await tryIt(() => online.setTees(e.target.value));
@@ -558,7 +581,7 @@ async function finish() {
     if (!confirm("Finish your round? Your card is saved and can't be changed after.") || !await tryIt(online.finishGame)) return;
   } else {
     if (!confirm(`Finish this round and save it to your profile?\n${summary(total(card, scores))}`)) return;
-    online.keep({ date: Date.now(), tees: $("tees").value, scores }); // kept first, so a failure can't lose the scores
+    online.keep({ date: Date.now(), course: course.id, tees: $("tees").value, scores }); // kept first, so a failure can't lose the scores
     scores = {};
     localStorage.setItem("scores", "{}");
     online.sync();
@@ -586,19 +609,17 @@ function openCourse() {
   }, { enableHighAccuracy: true, maximumAge: 2000, timeout: 20000 });
 }
 try {
-  [course, cards, heights, key] = await Promise.all([
-    get("course.json").then(r => r.json()), get("scorecard.json").then(r => r.json()), get("heights.json").then(r => r.json()),
-    get("photo-key.txt").then(r => r.text()).then(t => t.trim())]);
-  card = cards[localStorage.getItem("tees")] ?? cards.White;
-  $("tees").innerHTML = Object.keys(cards).map(t => `<option${cards[t] === card ? " selected" : ""}>${t}</option>`).join("");
-  course.holes.forEach(place);
-  hole = course.holes[0];
+  key = (await (await get("photo-key.txt")).text()).trim();
+  courses = Object.fromEntries(await Promise.all(Object.entries(COURSES).map(async ([id, c]) => {
+    const [{ holes }, cards, heights] = await Promise.all(c.files.map(f => get(f).then(r => r.json())));
+    return [id, { id, ...c, holes, cards, heights }];
+  })));
+  $("where").innerHTML = Object.values(courses).map(c => `<option value="${c.id}">${c.name}</option>`).join("");
   const invite = new URLSearchParams(location.search).get("join");
   setJoin(invite ?? localStorage.getItem("join")); // remembered while they sign in
   if (invite) history.replaceState(null, "", location.pathname);
   online.start(refresh);
   go(!join && (live || Object.keys(scores).length) ? "course" : "home"); // straight back to a round you're playing
-  getWeather();
   setInterval(getWeather, 10 * 60e3);
   addEventListener("visibilitychange", () => { if (!document.hidden) getWeather(); });
   addEventListener("resize", frame);
