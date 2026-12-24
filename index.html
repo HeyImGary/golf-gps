@@ -25,7 +25,7 @@ svg { display: block; width: 22px; height: 22px; margin: 0 auto 1px; fill: curre
 /* Course */
 #map { position: absolute; inset: 0; width: 100%; height: 100%; }
 header, #yards, footer { position: absolute; }
-header, #yards, #msg, #reset, #bar, #players button { background: var(--glass); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); border-radius: 14px; }
+header, #yards, #msg, #reset, #bar, #players button, #measure, #extras > * { background: var(--glass); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); border-radius: 14px; }
 header { top: max(8px, env(safe-area-inset-top)); left: 10px; right: 10px; max-width: 340px; margin: auto;
   display: flex; align-items: center; justify-content: space-between; text-align: center; }
 header h1 { font-size: 17px; line-height: 1.2; }
@@ -59,6 +59,17 @@ footer > * { pointer-events: auto; }
 #players { display: flex; gap: 6px; max-width: 100%; overflow-x: auto; }
 #players button { padding: 0 12px; font-size: 14px; white-space: nowrap; }
 #players button[aria-pressed=true] { background: #fff; color: var(--ink); }
+#measure { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); width: 68px; padding: 8px 0; font-size: 11px; font-weight: 500; line-height: 1.2; }
+#measure b { display: block; font-size: 24px; line-height: 1.1; }
+#measure.on { background: #fff; color: var(--ink); }
+#extras { display: flex; gap: 6px; font-size: 13px; }
+#extras[hidden] { display: none; }
+#extras > * { display: flex; align-items: center; }
+#extras span { width: 52px; }
+#extras div button { font-size: 20px; font-weight: 400; }
+#fairway { padding: 0 12px; font-size: 13px; font-weight: 500; }
+#fairway[hidden] { display: none; }
+#miss { color: #fff; }
 #credit { font-size: 10px; text-shadow: 0 0 3px #000, 0 0 3px #000; }
 #credit a { color: inherit; text-decoration: none; }
 .dot, .target { transform: translateY(50%); border: 2px solid #fff; border-radius: 50%; box-shadow: 0 0 4px #000; }
@@ -73,7 +84,9 @@ footer > * { pointer-events: auto; }
 .target { width: 44px; height: 44px; background: radial-gradient(#fff 2px, transparent 3px); }
 .dist { transform: translate(30px, 50%); font: 700 16px system-ui, sans-serif; color: #fff; pointer-events: none;
   text-shadow: 0 0 4px #000, 0 0 4px #000, 0 0 2px #000; line-height: 1.1; }
-.dist small { display: block; font-size: 14px; color: #fde047; }
+.dist small { display: block; font-size: 14px; color: #fde047; white-space: nowrap; }
+.dist .miss { font-size: 12px; color: #fff; }
+.dist small i { font-style: normal; color: #fff; }
 
 /* Home, Profile and the card */
 .page { overflow-y: auto; background: #f6f8f5; color: var(--ink); padding: max(20px, env(safe-area-inset-top)) max(16px, 50vw - 230px) 20px; }
@@ -82,7 +95,7 @@ h2 { font-size: 16px; }
 .box { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; margin-top: 12px; }
 .box > * + * { margin-top: 8px; }
 .soft { color: var(--soft); }
-.row, #account, .page form, dialog form, #clubs li { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.row, #account, .page form, dialog form, #clubs li, #numbers li { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .row > :first-child { flex: 1; }
 /* One filled button per section. The rest stay light, and the ones that remove things are only words. */
 .page button, dialog button { background: var(--tint); color: var(--green); border-radius: 10px; padding: 0 14px; }
@@ -92,7 +105,7 @@ h2 { font-size: 16px; }
 select:disabled { opacity: 1; border-color: transparent; padding-left: 0; appearance: none; font-weight: 600; } /* can't change course mid-round */
 select, input { font: inherit; font-size: 16px; color: inherit; min-height: 44px; padding: 0 10px; background: #fff; border: 1px solid #8a978b; border-radius: 10px; }
 #joinCode { width: 7.5em; text-transform: uppercase; }
-#carry { width: 5em; }
+#carry, #typed { width: 5em; }
 #code { font-size: 18px; letter-spacing: 2px; }
 ol { padding-left: 20px; margin-bottom: 0; }
 ol:empty { display: none; }
@@ -100,19 +113,24 @@ ol:empty { display: none; }
 #account p { font-size: 13px; color: var(--soft); }
 #index { font-size: 34px; font-weight: 700; line-height: 1.1; }
 #index:empty { display: none; }
-#clubs { list-style: none; padding: 0; margin: 0; }
-#clubs li + li { border-top: 1px solid var(--line); }
+#clubs, #numbers ul { list-style: none; padding: 0; margin: 0; }
+#numbers li { min-height: 40px; }
+.halves { display: flex; gap: 24px; }
+.halves > div { flex: 1; }
+#numbers li b { text-align: right; }
+#clubs li + li, #numbers li + li { border-top: 1px solid var(--line); }
 #clubs span { flex: 1; }
-.page #clubForm { flex-wrap: wrap; justify-content: flex-start; margin: 4px 0 8px; }
-.page #openClubs { display: flex; align-items: center; justify-content: space-between; width: 100%; background: #fff; color: inherit; border-radius: 14px; }
-#openClubs > * { margin: 0; }
-#openClubs span { font-weight: 400; }
-#bagTitle { outline: 0; }
+#clubs small { display: block; }
+.page #clubForm, .page #indexForm { flex-wrap: wrap; justify-content: flex-start; margin: 4px 0 8px; }
+.page .open { display: flex; align-items: center; justify-content: space-between; width: 100%; background: #fff; color: inherit; border-radius: 14px; }
+.open > * { margin: 0; }
+.open span { font-weight: 400; }
+#bagTitle, #numbersTitle { outline: 0; }
 summary { cursor: pointer; }
-#addClub summary { color: var(--green); font-weight: 600; padding: 10px 0; }
+#addClub summary, #ownIndex summary { color: var(--green); font-weight: 600; padding: 10px 0; }
 #past details + details { border-top: 1px solid var(--line); }
 #past summary { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; }
-#past summary span + span { text-align: right; }
+#past summary span + span { text-align: right; white-space: nowrap; }
 #past summary small { display: block; }
 dialog { width: min(440px, 100vw - 20px); max-height: calc(100dvh - 20px); border: 0; border-radius: 16px; padding: 10px 16px 16px;
   background: #fff; color: var(--ink); }
@@ -143,13 +161,19 @@ tr.sub td { font-weight: 700; background: var(--tint); }
   <div><b id="front">–</b>Front</div>
   <div id="playing" hidden><b id="plays"></b>Playing
     <p id="club"></p>
+    <p id="miss"></p>
     <p id="slope"></p>
     <p id="wind"><span id="arrow" aria-hidden="true">↑</span> <span id="mph"></span></p></div>
 </section>
+<button id="measure" hidden></button>
 <footer>
   <button id="reset" hidden>Reset tee and green</button>
   <p id="msg">Looking for GPS…</p>
   <div id="players" role="group" aria-label="Whose score" hidden></div>
+  <div id="extras" role="group" aria-label="Putts and fairway" hidden>
+    <div><button id="fewer" aria-label="One putt less">−</button><span id="putts" aria-live="polite"></span><button id="extra" aria-label="One putt more">+</button></div>
+    <button id="fairway"></button>
+  </div>
   <div id="bar">
     <button id="find" aria-label="Find my hole"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 1h2v3.1A8 8 0 0 1 19.900 11H23v2h-3.100A8 8 0 0 1 13 19.900V23h-2v-3.100A8 8 0 0 1 4.100 13H1v-2h3.100A8 8 0 0 1 11 4.100zM12 6a6 6 0 1 0 0 12 6 6 0 0 0 0-12zm0 3.500a2.500 2.500 0 1 1 0 5 2.500 2.500 0 0 1 0-5z"/></svg>Find hole</button>
     <div id="score" role="group" aria-label="Score">
@@ -168,6 +192,13 @@ tr.sub td { font-weight: 700; background: var(--tint); }
   <div class="scroll"><table id="rows"></table></div>
   <button class="go" data-do="finish">Finish and save round</button>
 </dialog>
+<dialog id="shot" aria-labelledby="shotTitle">
+  <form method="dialog"><h2 id="shotTitle"></h2><button class="plain">Close</button></form>
+  <p id="shotPlays" class="soft"></p>
+  <p><label>Club <select id="shotClub"></select></label></p>
+  <button id="keepShot" class="go">Save shot</button>
+  <button id="dropShot" class="plain">Don't save it</button>
+</dialog>
 <main id="home" class="page">
   <h1 id="hello">Welcome</h1>
   <section class="box">
@@ -183,8 +214,12 @@ tr.sub td { font-weight: 700; background: var(--tint); }
   <h1 id="name"></h1>
   <section class="box" id="account"><p id="who"></p><button id="sign" class="plain"></button></section>
   <section class="box"><h2>My handicap</h2><p id="index"></p><p id="shots" class="soft"></p>
-    <small>A guide, not official. Only full 18-hole rounds count.</small></section>
-  <button id="openClubs" class="box"><h2>My clubs</h2><span id="clubCount" class="soft"></span></button>
+    <small id="indexFrom"></small>
+    <details id="ownIndex"><summary>Type in my own</summary>
+    <form id="indexForm"><label>Handicap <input id="typed" type="number" inputmode="decimal" min="0" max="54" step="0.1"></label><button>Save</button></form>
+    <small>Leave it empty to use the app's.</small></details></section>
+  <button id="openStats" class="box open"><h2>My stats</h2><span class="soft">›</span></button>
+  <button id="openClubs" class="box open"><h2>My clubs</h2><span id="clubCount" class="soft"></span></button>
   <section class="box"><h2>Past rounds</h2><div id="past"></div></section>
 </main>
 <main id="bag" class="page" hidden>
@@ -193,9 +228,15 @@ tr.sub td { font-weight: 700; background: var(--tint); }
   <section class="box">
     <details id="addClub"><summary>Add or change a club</summary><small>Carry is how far the ball flies before it lands.</small>
     <form id="clubForm"><label>Club <select id="clubName"></select></label>
-      <label>Carry <input id="carry" type="number" inputmode="numeric" min="1" max="400" required> yards</label><button>Save club</button></form></details>
+      <label>Carry <input id="carry" type="number" inputmode="numeric" min="1" max="400" required> yards</label>
+      <label>Usual miss <select id="clubMiss"><option value="">None</option><option value="left">Left</option><option value="right">Right</option><option value="left or right">Left or right</option><option value="short">Short</option><option value="long">Long</option></select></label><button>Save club</button></form></details>
   </section>
   <section class="box"><ul id="clubs"></ul></section>
+</main>
+<main id="numbers" class="page" hidden>
+  <button id="closeStats" class="plain">‹ Profile</button>
+  <h1 id="numbersTitle" tabindex="-1">My stats</h1>
+  <div id="figures"></div>
 </main>
 <nav aria-label="Main">
   <button data-tab="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 12h3v9h5v-6h4v6h5v-9h3z"/></svg>Home</button>
@@ -216,7 +257,7 @@ addEventListener("error", async e => {
 <script type="module">
 import * as online from "./online.js";
 import { COURSES } from "./courses.js";
-import { total, toParText, courseHandicap, points, handicaps } from "./score.js";
+import { total, toParText, courseHandicap, points, handicaps, roundStats } from "./score.js";
 import { toXY, fromXY, yards, greenYards, middleOf, nearestHole, yardsToLine, bearing, halfway, heightAt, playsLike, suggestClub } from "./geo.js";
 const esc = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt()};`);
 const first = name => name.split(" ")[0];
@@ -246,6 +287,24 @@ function move(change) {
   place(hole);
   draw();
 }
+
+// Putts and fairways for the round you're playing, kept on this phone until you finish. of is the shared round's card, or null on your own.
+// shortcut: a round played on two phones only keeps the putts from the one that finishes it, send them as you go if anyone does that
+const playing = () => live?.mine.id ?? null;
+const stats = () => { const s = saved("stats", null); return s && s.of === playing() ? s.holes : {}; };
+const keepStats = holes => localStorage.setItem("stats", JSON.stringify({ of: playing(), holes }));
+// Only holes with a score, and never more putts than the score allows.
+const roundsStats = scores => Object.fromEntries(Object.entries(stats()).filter(([n]) => scores[n])
+  .map(([n, s]) => [n, s.putts == null ? s : { ...s, putts: Math.min(s.putts, scores[n] - 1) }]));
+function setStat(name, value) {
+  const { [name]: _, ...rest } = stats()[hole.n] ?? {};
+  keepStats({ ...stats(), [hole.n]: value === null ? rest : { ...rest, [name]: value } });
+  draw();
+}
+// The handicap you typed in, or the app's own guide.
+const myIndex = () => online.notes().handicap ?? handicaps(online.pastRounds(), courses).index;
+// Where you were when you tapped Measure. Forgotten after two hours.
+const mark = () => { const m = saved("mark", null); return m && Date.now() - m.at < 7200e3 ? m : null; };
 
 const atCourse = () => me && yardsToLine(me.pt, nearestHole(me.pt, course.holes).line) < 400;
 
@@ -308,6 +367,11 @@ function frame() {
     zoom: Math.min(20, Math.log2(156543.034 * Math.cos(tee[0] * Math.PI / 180) / (scale * 0.9144))) });
 }
 
+const fresh = () => weather && Date.now() - weather.time < 3600e3;
+const climbTo = (from, to) => (heightAt(to, course.heights) - heightAt(from, course.heights)) * 1.09361;
+const playsTo = (from, to, distance = yards(from, to)) => Math.round(playsLike(distance, climbTo(from, to) || 0, bearing(from, to), fresh() ? weather : null)); // off the survey: no slope
+const missText = club => { const miss = online.notes()["miss " + club]; return miss ? "misses " + miss : ""; };
+
 function draw() {
   const { n, line, green } = hole, c = card[n - 1], tee = line[0], end = middleOf(green), here = atCourse();
   const from = here ? me.pt : tee, d = greenYards(from, green);
@@ -327,18 +391,27 @@ function draw() {
   $("msg").className = !here || me.acc > 15 ? "warn" : "";
   $("msg").hidden = here && !d.onGreen && me.acc <= 15; // nothing to say when it's working well
 
-  const fresh = weather && Date.now() - weather.time < 3600e3;
-  const climbTo = to => (heightAt(to, course.heights) - heightAt(from, course.heights)) * 1.09361;
-  const playsTo = (to, distance) => Math.round(playsLike(distance, climbTo(to) || 0, bearing(from, to), fresh ? weather : null)); // off the survey: no slope
-  const climb = climbTo(end), rise = climb || 0;
+  $("extras").hidden = !shots || p.finished || (live && p !== live.mine); // yours only, once the hole has a score
+  const { putts, fairway } = stats()[n] ?? {};
+  $("putts").textContent = putts == null ? "Putts" : `${putts} ${putts === 1 ? "putt" : "putts"}`;
+  $("fairway").hidden = course.cards[p.tees][n - 1].par === 3;
+  $("fairway").textContent = fairway == null ? "Fairway?" : fairway ? "Fairway hit" : "Fairway missed";
+  const start = mark();
+  $("measure").hidden = !here && !start;
+  $("measure").className = start ? "on" : "";
+  $("measure").innerHTML = start ? `<b>${me ? Math.round(yards(start.pt, me.pt)) : "–"}</b>yards<br>Tap at ball`
+    : `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 8h20v9H2zm2 2v5h16v-5h-2v3h-2v-3h-2v2h-2v-2h-2v3H8v-3H6v2H4z"/></svg>Measure`;
+
+  const climb = climbTo(from, end), rise = climb || 0;
   $("playing").hidden = d.onGreen;
-  const plays = playsTo(end, d.middle);
+  const plays = playsTo(from, end, d.middle), club = suggestClub(plays, online.clubs());
   $("plays").textContent = plays;
-  $("club").textContent = short(suggestClub(plays, online.clubs()) ?? "");
+  $("club").textContent = short(club ?? "");
+  $("miss").textContent = club ? missText(club) : "";
   $("slope").textContent = Number.isNaN(climb) ? "Slope not known" : Math.abs(rise * 3) < 0.5 ? "Level" : `${Math.round(Math.abs(rise * 3))} ft ${rise > 0 ? "up" : "down"}`;
-  $("arrow").hidden = !fresh;
-  $("mph").textContent = fresh ? Math.round(weather.mph) + " mph" : "Wind not known";
-  if (fresh) $("arrow").style.transform = `rotate(${weather.from + 180 - heading}deg)`; // the way it blows on the photo
+  $("arrow").hidden = !fresh();
+  $("mph").textContent = fresh() ? Math.round(weather.mph) + " mph" : "Wind not known";
+  if (fresh()) $("arrow").style.transform = `rotate(${weather.from + 180 - heading}deg)`; // the way it blows on the photo
   if (!map) return; // no signal: the yards still work without the photo
   const put = (mark, p) => { mark.position = p && ll(p); mark.map = p ? map : null; };
   // Until you move it, the spot is halfway up the hole, or halfway to the green once you're past that. None for short shots.
@@ -358,7 +431,8 @@ function draw() {
   put(marks.toGreen, spot && between(spot, end));
   if (spot) {
     const shot = yards(from, spot); // the shot you're about to hit, so it gets a playing number too
-    marks.toTarget.content.innerHTML = `${Math.round(shot)}<small aria-label="playing">${playsTo(spot, shot)}</small>`;
+    const like = playsTo(from, spot), pick = suggestClub(like, online.clubs());
+    marks.toTarget.content.innerHTML = `${Math.round(shot)}<small aria-label="playing">${like}${pick ? ` <i>${esc(short(pick))}</i>` : ""}</small>${pick && missText(pick) ? `<small class="miss">${missText(pick)}</small>` : ""}`;
     marks.toGreen.content.textContent = Math.round(yards(spot, end));
   }
 }
@@ -383,13 +457,39 @@ function setScore(step) {
   localStorage.setItem("scores", JSON.stringify(scores));
   draw();
 }
+$("extra").onclick = () => { const { putts } = stats()[hole.n] ?? {}, most = player().scores[hole.n] - 1; setStat("putts", Math.min(most, putts == null ? 2 : putts + 1)); }; // the first tap gives you 2
+$("fewer").onclick = () => { const { putts } = stats()[hole.n] ?? {}; setStat("putts", putts ? putts - 1 : null); };
+$("fairway").onclick = () => { const { fairway } = stats()[hole.n] ?? {}; setStat("fairway", fairway == null ? true : fairway ? false : null); };
+// Tap at your ball, walk to where it finishes, tap again.
+let shotPlays = 0;
+$("measure").onclick = () => {
+  if (!me) return alert("GPS signal lost. Try again in a moment.");
+  const start = mark();
+  if (!start) { localStorage.setItem("mark", JSON.stringify({ pt: me.pt, at: Date.now() })); return draw(); }
+  const own = online.clubs().map(([name]) => name);
+  shotPlays = playsTo(start.pt, me.pt);
+  $("shotTitle").textContent = `${Math.round(yards(start.pt, me.pt))} yards`;
+  $("shotPlays").textContent = `Without wind and hills that's about ${shotPlays}, including roll. GPS can be a few yards out.`;
+  $("shotClub").innerHTML = (own.length ? own : CLUBS).map(c => `<option value="${esc(c)}">${esc(short(c))}</option>`).join("");
+  $("shotClub").value = suggestClub(shotPlays, online.clubs()) ?? $("shotClub").value;
+  $("keepShot").disabled = shotPlays < 5 || shotPlays > 400;
+  $("shot").showModal();
+};
+function endShot() { localStorage.removeItem("mark"); $("shot").close(); refresh(); }
+$("dropShot").onclick = endShot;
+$("keepShot").onclick = () => {
+  const club = $("shotClub").value;
+  if (!online.clubs().some(([name]) => name === club)) online.setClub(club, shotPlays); // your first clubs can come from measuring
+  online.setNote("shots " + club, [...online.notes()["shots " + club] ?? [], shotPlays].slice(-20));
+  endShot();
+};
 $("players").onclick = e => { const b = e.target.closest("button"); if (b) { picked = b.dataset.card; draw(); } };
 // Swaps between Home, Course and Profile. GPS and the photo only start once you open Course.
 let courseOpened = false;
 function go(tab) {
   $("home").hidden = tab !== "home";
   $("profile").hidden = tab !== "profile";
-  $("bag").hidden = true;
+  $("bag").hidden = $("numbers").hidden = true;
   $("course").inert = tab !== "course";
   for (const b of document.querySelectorAll("nav button")) b.toggleAttribute("aria-current", b.dataset.tab === tab);
   if (tab === "course" && !courseOpened) { courseOpened = true; openCourse(); }
@@ -412,6 +512,7 @@ function useCourse(id) {
 function refresh() {
   const was = live;
   live = online.live();
+  if (live) live.mine.handicap = myIndex();
   const before = course;
   if (live) localStorage.setItem("course", live.mine.course);
   useCourse(localStorage.getItem("course") ?? "west-end");
@@ -424,6 +525,7 @@ function refresh() {
   drawRound();
   drawPast();
   drawClubs();
+  drawStats();
   if (!join || !online.ready) return; // the rest is for opening a friend's link
   const code = join;
   if (live) {
@@ -462,11 +564,17 @@ function groupTable(group, links) {
   const half = (name, from) => cardOf(group[0]).slice(from, from + 9).map(h => `<tr><td>${links ? `<button data-hole="${h.hole}" aria-label="Go to hole ${h.hole}">${h.hole}</button>` : h.hole}</td>
     <td>${h.par}</td><td>${h.si}</td>${group.map(q => cell(q, h.hole)).join("")}</tr>`).join("")
     + sub(name, from, from + 9);
-  return `<thead><tr><th>Hole</th><th>Par</th><th>SI</th>${group.map(q => `<th>${esc(first(q.name))}</th>`).join("")}</tr></thead><tbody>${half("Out", 0)}${half("In", 9)}${sub("Total", 0, 18)}</tbody>`;
+  const extra = (name, f) => `<tr class="sub"><td>${name}</td><td></td><td></td>${group.map(q => `<td>${f(q) ?? "–"}</td>`).join("")}</tr>`;
+  const net = q => { const t = total(cardOf(q), q.scores); return q.handicap != null && t.holes === 18 ? t.strokes - shotsFor(q) : null; };
+  return `<thead><tr><th>Hole</th><th>Par</th><th>SI</th>${group.map(q => `<th>${esc(first(q.name))}</th>`).join("")}</tr></thead><tbody>${half("Out", 0)}${half("In", 9)}${sub("Total", 0, 18)}${group.some(q => net(q) !== null) ? extra("Net", net) : ""}${group.some(q => q.handicap != null) ? extra("Points", pointsFor) : ""}</tbody>`;
 }
-// Who's winning.
-const board = () => live.cards.map(q => ({ q, t: total(cardOf(q), q.scores) })).sort((a, b) => !a.t.holes - !b.t.holes || a.t.toPar - b.t.toPar)
-  .map(({ q, t }) => `<li><b>${esc(first(q.name))}</b>: ${thru(t)}${q.finished ? ", finished" : ""}</li>`).join("");
+const shotsFor = q => courseHandicap(q.handicap, courses[q.course], q.tees);
+const pointsFor = q => q.handicap == null ? null : points(cardOf(q), q.scores, shotsFor(q));
+// Who's winning: on points if everyone has a handicap, otherwise on strokes. 2 points a hole is level, so people on different holes compare fairly.
+const fair = () => live.cards.every(q => q.handicap != null);
+const board = () => live.cards.map(q => ({ q, t: total(cardOf(q), q.scores), pts: pointsFor(q) }))
+  .sort((a, b) => !a.t.holes - !b.t.holes || (fair() ? b.pts - 2 * b.t.holes - (a.pts - 2 * a.t.holes) : a.t.toPar - b.t.toPar))
+  .map(({ q, t, pts }) => `<li><b>${esc(first(q.name))}</b>: ${pts !== null && t.holes ? `<b>${pts} ${pts === 1 ? "point" : "points"}</b>, ` : ""}${thru(t)}${q.finished ? ", finished" : ""}</li>`).join("");
 function drawTogether() {
   const state = live ? "in" : online.user ? "alone" : "out";
   if (state === "alone" && $("together").dataset.state === state) return; // don't wipe a code being typed
@@ -475,6 +583,7 @@ function drawTogether() {
   else if (state === "alone") $("together").innerHTML = `<h2>Play with friends</h2><p class="soft">Start a round and send them the link, or type in their code.</p><button data-do="start">Start a shared round</button>
     <form id="joinForm"><input id="joinCode" aria-label="Round code" placeholder="Code" maxlength="6" autocomplete="off" required><button>Join</button></form>`;
   else $("together").innerHTML = `<div class="row"><h2>Playing together</h2><b id="code" aria-label="Round code ${[...live.code].join(" ")}">${live.code}</b></div><ol>${board()}</ol>
+    ${fair() ? "" : `<small>${live.mine.handicap == null ? "Type your handicap in on Profile to play for points." : "In order of strokes until everyone has a handicap."}</small>`}
     <div class="row"><button data-do="share">Send link</button><button class="plain" data-do="leave">Leave round</button></div>`;
 }
 // What your shots make of a score, once you have a handicap.
@@ -484,10 +593,12 @@ function withShots(r, index) {
   return `${points(card, scores, shots)} points${t.holes === 18 ? `, net ${t.strokes - shots}` : ""}`;
 }
 function drawRound() {
-  const { index, counted } = handicaps(online.pastRounds(), courses), shots = index !== null && courseHandicap(index, course, $("tees").value);
+  const { counted } = handicaps(online.pastRounds(), courses), typed = online.notes().handicap, index = myIndex(), shots = index !== null && courseHandicap(index, course, $("tees").value);
   $("index").textContent = index === null ? "" : index < 0 ? "+" + -index : index.toFixed(1); // better than 0 is written with a plus
   $("shots").textContent = index === null ? `Finish ${3 - counted} more full ${counted === 2 ? "round" : "rounds"} to see your handicap.`
     : `${course.name}, ${$("tees").value} tees: you ${shots < 0 ? "give back" : "get"} ${Math.abs(shots)} ${Math.abs(shots) === 1 ? "shot" : "shots"}.`;
+  $("indexFrom").textContent = typed == null ? "A guide, not official. Only full 18-hole rounds count." : "Typed in by you.";
+  if (document.activeElement !== $("typed")) $("typed").value = typed ?? "";
   const all = total(card, live?.mine.scores ?? scores);
   drawTogether();
   $("sum").textContent = `${course.name}, ${$("tees").value} tees. ${all.holes ? (live ? "You: " : "") + summary(all) + (index === null ? "" : ". " + withShots(live?.mine ?? { course: course.id, tees: $("tees").value, scores }, index)) : "No scores yet"}`;
@@ -513,32 +624,61 @@ function drawPast() {
   $("past").innerHTML = past.map(r => { const t = total(cardOf(r), r.scores); return `<details data-id="${r.id}"${open.has(r.id) ? " open" : ""}>
     <summary><span><b>${new Date(r.date).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}</b>
       <small>${[courses[r.course].name, r.tees + " tees", r.others.length && "with " + r.others.map(q => esc(first(q.name))).join(", "), r.waiting && "only on this phone"].filter(Boolean).join(" · ")}</small></span>
-      <span><b>${t.strokes} (${toParText(t.toPar)})</b><small>${[t.holes < 18 && `${t.holes} ${t.holes === 1 ? "hole" : "holes"}`, before.get(r) !== null && withShots(r, before.get(r))].filter(Boolean).join(" · ")}</small></span></summary>
+      <span><b>${t.strokes} (${toParText(t.toPar)})</b><small>${[t.holes < 18 && `${t.holes} ${t.holes === 1 ? "hole" : "holes"}`, withShots(r, r.handicap ?? before.get(r) ?? null)].filter(Boolean).join(" · ")}</small></span></summary>
     <div class="scroll"><table>${r.others.length ? groupTable([r, ...r.others]) : table(cardOf(r), r.scores)}</table></div><button class="plain" data-remove="${r.id}">Delete this round</button></details>`; }).join("") || "<p class=\"soft\">No rounds yet.</p>";
 }
 // 7 iron shows as 7i, 3 wood as 3w, Pitching wedge as PW. Clubs are saved under their full names.
 const short = name => name.replace(/^(\w)\w* wedge$/, "$1W").replace(/ ([whi])(ood|ybrid|ron)$/, "$1");
+function drawStats() {
+  const s = roundStats(online.pastRounds(), courses), line = (name, value) => `<li><span>${name}</span><b>${value}</b></li>`;
+  const signed = n => (n = Math.round(n * 10) / 10) === 0 ? "Level" : toParText(n);
+  const main = [
+    s.best && line("Best round", `${s.best.strokes} (${toParText(s.best.toPar)})<br><small>${courses[s.best.round.course].name}</small>`),
+    s.full && line("Average round", signed(s.average)), s.full && line("Full rounds", s.full),
+    s.puttHoles && line("Putts a hole", (s.putts / s.puttHoles).toFixed(1)),
+    s.fairways && line("Fairways hit", `${s.hit} of ${s.fairways} (${Math.round(100 * s.hit / s.fairways)}%)`)].filter(Boolean);
+  const spots = (title, holes) => `<div><b>${title}</b><ul>${holes.map(h => line("Hole " + h.hole, signed(h.average))).join("")}</ul></div>`;
+  $("figures").innerHTML = (main.length ? `<section class="box"><ul>${main.join("")}</ul></section>` : `<p class="box soft">Finish a full round to see your stats. To add putts and fairways, score a hole first.</p>`)
+    + Object.entries(s.holes).filter(([, holes]) => holes.length >= 6).map(([id, holes]) => `<section class="box"><h2>${courses[id].name}</h2><small>Your average on each hole, against par</small>
+      <div class="halves">${spots("Hardest", holes.slice(0, 3))}${spots("Easiest", holes.slice(-3).reverse())}</div></section>`).join("");
+}
 function drawClubs() {
   const n = online.clubs().length;
   $("clubCount").textContent = `${n || "No"} ${n === 1 ? "club" : "clubs"} ›`;
-  $("clubs").innerHTML = online.clubs().map(([name, carry]) => `<li><span>${esc(short(name))}</span><b>${carry}</b>
+  $("clubs").innerHTML = online.clubs().map(([name, carry]) => `<li><span>${esc(short(name))}<small>${[missText(name), measured(name)].filter(Boolean).join(" · ")}</small></span><b>${carry}</b>
     <button class="plain" data-club="${esc(name)}" aria-label="Remove ${esc(name)}">Remove</button></li>`).join("") || "<li>No clubs yet.</li>";
 }
+const measured = club => { const all = online.notes()["shots " + club]; // the average of your last 20
+  return all ? `measured ${Math.round(all.reduce((a, b) => a + b) / all.length)}, ${all.length} ${all.length === 1 ? "shot" : "shots"}` : ""; };
 const CLUBS = ["Driver", "3 wood", "5 wood", "7 wood", "Hybrid", "2 hybrid", "3 hybrid", "4 hybrid", "5 hybrid", "6 hybrid", "2 iron", "3 iron", "4 iron",
   "5 iron", "6 iron", "7 iron", "8 iron", "9 iron", "Pitching wedge", "Gap wedge", "Sand wedge", "Lob wedge"];
 $("clubName").innerHTML = CLUBS.map(c => `<option value="${c}">${short(c)}</option>`).join("");
-// Saving a club you already have changes its carry.
+// Shows what's saved for the club you pick, so changing one thing keeps the rest.
+$("clubName").onchange = () => {
+  $("carry").value = online.clubs().find(([name]) => name === $("clubName").value)?.[1] ?? "";
+  $("clubMiss").value = online.notes()["miss " + $("clubName").value] ?? "";
+};
 $("clubForm").onsubmit = e => {
   e.preventDefault();
   online.setClub($("clubName").value, Number($("carry").value));
-  $("carry").value = "";
+  online.setNote("miss " + $("clubName").value, $("clubMiss").value || null);
   $("clubName").selectedIndex = Math.min($("clubName").selectedIndex + 1, CLUBS.length - 1); // ready for the next one
+  $("clubName").onchange();
   refresh();
 };
-$("clubs").onclick = e => { const name = e.target.dataset.club; if (name) { online.setClub(name, null); refresh(); } };
-// My clubs is a screen inside Profile, so the Profile button stays lit and takes you back.
-$("openClubs").onclick = () => { $("profile").hidden = true; $("bag").hidden = false; $("bag").scrollTop = 0; $("bagTitle").focus(); };
-$("closeClubs").onclick = () => { go("profile"); $("openClubs").focus(); };
+$("clubs").onclick = e => { const name = e.target.dataset.club; if (!name) return; online.setClub(name, null); for (const k of ["miss ", "shots "]) online.setNote(k + name, null); refresh(); };
+$("indexForm").onsubmit = e => {
+  e.preventDefault();
+  online.setNote("handicap", $("typed").value === "" ? null : Number($("typed").value));
+  $("typed").blur();
+  $("ownIndex").open = false;
+  refresh();
+};
+// My stats and My clubs are screens inside Profile, so the Profile button stays lit and takes you back.
+for (const [open, screen, title, close] of [["openStats", "numbers", "numbersTitle", "closeStats"], ["openClubs", "bag", "bagTitle", "closeClubs"]]) {
+  $(open).onclick = () => { $("profile").hidden = true; $(screen).hidden = false; $(screen).scrollTop = 0; $(title).focus(); };
+  $(close).onclick = () => { go("profile"); $(open).focus(); };
+}
 $("play").onclick = () => go("course");
 async function signIn() {
   const { error } = await online.signIn();
@@ -555,14 +695,17 @@ async function tryIt(job) {
 }
 // Scores already typed can come into the shared round, or be saved as a round of their own.
 async function shareRound(begin) {
-  const n = total(card, scores).holes, round = { course: course.id, tees: $("tees").value, scores };
+  const n = total(card, scores).holes, round = { course: course.id, tees: $("tees").value, scores, handicap: myIndex(), stats: roundsStats(scores) };
   const bring = n && confirm(`You already have scores for ${n} ${n === 1 ? "hole" : "holes"}. Bring them into this round?\n\nOK brings them in. Cancel saves them on your profile.`);
   if (!await tryIt(() => begin(round.tees, bring ? scores : {}, round.course))) return false;
   // Scores from a different course can't come into the round, so they're kept as a round of their own too.
-  if (n && (!bring || online.live()?.mine.course !== round.course)) online.keep({ date: Date.now(), ...round });
+  const apart = n && (!bring || online.live()?.mine.course !== round.course);
+  if (apart) online.keep({ date: Date.now(), ...round });
   scores = {};
   localStorage.setItem("scores", "{}");
   picked = null;
+  live = online.live();
+  keepStats(apart ? {} : round.stats);
   online.sync();
   return true;
 }
@@ -598,12 +741,13 @@ $("rows").onclick = e => {
 };
 async function finish() {
   if (live) {
-    if (!confirm("Finish your round? Your card is saved and can't be changed after.") || !await tryIt(online.finishGame)) return;
+    if (!confirm("Finish your round? Your card is saved and can't be changed after.") || !await tryIt(() => online.finishGame(roundsStats(live.mine.scores)))) return;
   } else {
     if (!confirm(`Finish this round and save it to your profile?\n${summary(total(card, scores))}`)) return;
-    online.keep({ date: Date.now(), course: course.id, tees: $("tees").value, scores }); // kept first, so a failure can't lose the scores
+    online.keep({ date: Date.now(), course: course.id, tees: $("tees").value, scores, handicap: myIndex(), stats: roundsStats(scores) }); // kept first, so a failure can't lose the scores
     scores = {};
     localStorage.setItem("scores", "{}");
+    localStorage.removeItem("stats");
     online.sync();
   }
   $("round").close();
@@ -638,7 +782,7 @@ try {
   const invite = new URLSearchParams(location.search).get("join");
   setJoin(invite ?? localStorage.getItem("join")); // remembered while they sign in
   if (invite) history.replaceState(null, "", location.pathname);
-  online.start(refresh);
+  online.start(refresh, myIndex);
   go(!join && (live || Object.keys(scores).length) ? "course" : "home"); // straight back to a round you're playing
   setInterval(getWeather, 10 * 60e3);
   addEventListener("visibilitychange", () => { if (!document.hidden) getWeather(); });

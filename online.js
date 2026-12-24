@@ -11,10 +11,11 @@ const write = (name, value) => localStorage.setItem(name, JSON.stringify(value))
 //   edits   scores in a shared round waiting to be sent: { "card id:hole": { strokes, at } }
 //   cards   a copy of every card you can see online: yours, and those of people you've played with
 //   clubs   a copy of your clubs online: { "club name": carry in yards }
-//   clubEdits  changes to your clubs waiting to be sent, null for one taken out
+//   notes   a copy of what else you've told the app: { "handicap": 14.2, "miss 7 iron": "right", "shots 7 iron": [158, 163] }
+//   clubEdits, noteEdits  changes to those waiting to be sent, null for one taken out
 //   me      your user id, so a shared round still shows when there's no signal to check your login
 export let user = null, ready = false;
-let changed = () => {}, channel, watching;
+let changed = () => {}, handicap = () => null, channel, watching;
 
 export const waiting = () => read("rounds", []);
 const mine = c => c.user_id === read("me", null);
@@ -42,9 +43,10 @@ export function pastRounds() {
     ...waiting().filter(r => !ids.has(r.id)).map(r => ({ course: "west-end", ...r, others: [], waiting: true }))].sort((a, b) => b.date - a.date);
 }
 
-const bag = (saved, edits) => Object.fromEntries(Object.entries({ ...saved, ...edits }).filter(([, carry]) => carry));
+const bag = (saved, edits) => Object.fromEntries(Object.entries({ ...saved, ...edits }).filter(([, value]) => value !== null));
 // Longest first: [["Driver", 230], …]
 export const clubs = () => Object.entries(bag(read("clubs", {}), read("clubEdits", {}))).sort((a, b) => b[1] - a[1]);
+export const notes = () => bag(read("notes", {}), read("noteEdits", {}));
 
 const check = ({ data, error }) => { if (error) throw error; return data; };
 async function send() {
@@ -58,7 +60,8 @@ async function send() {
   if (rounds.length) {
     write("rounds", rounds);
     check(await client.from("rounds").upsert(
-      rounds.map(r => ({ id: r.id, played_at: new Date(r.date).toISOString(), course: r.course ?? "west-end", tees: r.tees, scores: r.scores })),
+      rounds.map(r => ({ id: r.id, played_at: new Date(r.date).toISOString(), course: r.course ?? "west-end", tees: r.tees, scores: r.scores,
+        handicap: r.handicap ?? null, stats: r.stats ?? {} })),
       { onConflict: "id", ignoreDuplicates: true }));
   }
   for (const [key, edit] of Object.entries(read("edits", {}))) {
@@ -68,14 +71,17 @@ async function send() {
     const edits = read("edits", {});
     if (edits[key]?.at === edit.at) { delete edits[key]; write("edits", edits); } // unless it was changed again meanwhile
   }
-  const edits = read("clubEdits", {});
-  let saved = check(await client.from("bags").select("clubs").maybeSingle())?.clubs ?? {};
-  if (Object.keys(edits).length) check(await client.from("bags").upsert({ user_id: me, clubs: saved = bag(saved, edits) }));
+  const edits = { clubs: read("clubEdits", {}), notes: read("noteEdits", {}) };
+  const row = check(await client.from("bags").select("clubs, notes").maybeSingle());
+  const saved = { clubs: bag(row?.clubs, edits.clubs), notes: bag(row?.notes, edits.notes) };
+  if (Object.keys({ ...edits.clubs, ...edits.notes }).length) check(await client.from("bags").upsert({ user_id: me, ...saved }));
   if (user?.id !== me) return;
-  write("clubs", saved);
-  write("clubEdits", Object.fromEntries(Object.entries(read("clubEdits", {})).filter(([name, carry]) => edits[name] !== carry))); // keep any made meanwhile
+  for (const [kind, name] of [["clubs", "clubEdits"], ["notes", "noteEdits"]]) {
+    write(kind, saved[kind]);
+    write(name, Object.fromEntries(Object.entries(read(name, {})).filter(([k, v]) => JSON.stringify(edits[kind][k]) !== JSON.stringify(v)))); // keep any made meanwhile
+  }
   // shortcut: the server gives 1,000 cards at most, load in pages if anyone ever gets near that
-  const rows = check(await client.from("rounds").select("id, user_id, name, played_at, course, tees, scores, entered, finished, game_id, games(code)")
+  const rows = check(await client.from("rounds").select("id, user_id, name, played_at, course, tees, scores, entered, finished, game_id, handicap, stats, games(code)")
     .order("played_at", { ascending: false }));
   if (user?.id !== me) return;
   write("me", me);
@@ -83,6 +89,10 @@ async function send() {
   const online = new Set(rows.map(r => r.id)); // only let go of a round once we've seen it come back
   write("rounds", waiting().filter(r => !online.has(r.id)));
   watch(live()?.mine.game_id);
+  const card = live()?.mine, now = handicap(); // friends' phones need it to work out your points
+  if (!card || (card.handicap ?? null) === now) return;
+  check(await client.from("rounds").update({ handicap: now }).eq("id", card.id));
+  write("cards", read("cards", []).map(c => c.id === card.id ? { ...c, handicap: now } : c));
 }
 // Hear about it when anyone in the round changes a score.
 function watch(game) {
@@ -108,13 +118,17 @@ export function setClub(name, carry) {
   write("clubEdits", { ...read("clubEdits", {}), [name]: carry });
   sync();
 }
+export function setNote(name, value) {
+  write("noteEdits", { ...read("noteEdits", {}), [name]: value });
+  sync();
+}
 // These need signal, and throw if it doesn't work.
 export async function startGame(tees, scores, course) { check(await client.rpc("start_game", { tees, scores, course })); await sync(); }
 export async function joinGame(code, tees, scores, course) { check(await client.rpc("join_game", { code, tees, scores, course })); await sync(); }
 export async function setTees(tees) { check(await client.from("rounds").update({ tees }).eq("id", live().mine.id)); await sync(); }
-export async function finishGame() {
+export async function finishGame(stats) {
   if (!await sync() || Object.keys(read("edits", {})).length) throw Error("Scores not sent yet");
-  check(await client.from("rounds").update({ finished: true }).eq("id", live().mine.id));
+  check(await client.from("rounds").update({ finished: true, stats }).eq("id", live().mine.id));
   await sync();
 }
 export async function remove(round) {
@@ -128,12 +142,13 @@ export const signIn = () => client.auth.signInWithOAuth({ provider: "google", op
 export async function signOut() {
   await client.auth.signOut({ scope: "local" });
   watch();
-  for (const name of ["cards", "edits", "clubs", "clubEdits", "me"]) localStorage.removeItem(name);
+  for (const name of ["cards", "edits", "clubs", "clubEdits", "notes", "noteEdits", "me"]) localStorage.removeItem(name);
   changed();
 }
 
-export function start(callback) {
+export function start(callback, myHandicap) {
   changed = callback;
+  handicap = myHandicap;
   changed();
   client?.auth.onAuthStateChange((event, session) => {
     user = session?.user ?? null;

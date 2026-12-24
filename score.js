@@ -19,6 +19,26 @@ export const shotsOn = (h, shots) => Math.floor(shots / 18) + (h.si <= (shots % 
 export const points = (card, scores, shots) => card.reduce((sum, h) =>
   sum + (scores[h.hole] ? Math.max(0, h.par + 2 + shotsOn(h, shots) - scores[h.hole]) : 0), 0);
 
+// What the putts, fairways and scores you've put in add up to. holes is hardest first for each course: [{ hole, average }, …]
+export function roundStats(rounds, courses) {
+  let full = 0, over = 0, best = null, putts = 0, puttHoles = 0, hit = 0, fairways = 0;
+  const holes = {};
+  for (const r of rounds) {
+    const card = courses[r.course].cards[r.tees], t = total(card, r.scores);
+    if (t.holes === 18) { full++; over += t.toPar; if (!best || t.toPar < best.toPar) best = { round: r, ...t }; }
+    for (const h of card) {
+      if (!r.scores[h.hole]) continue;
+      const seen = (holes[r.course] ??= {})[h.hole] ??= { hole: h.hole, times: 0, over: 0 }, s = r.stats?.[h.hole] ?? {};
+      seen.times++; seen.over += r.scores[h.hole] - h.par;
+      if (s.putts != null) { putts += s.putts; puttHoles++; }
+      if (s.fairway != null) { fairways++; hit += s.fairway; }
+    }
+  }
+  return { full, average: full ? over / full : null, best, putts, puttHoles, hit, fairways,
+    holes: Object.fromEntries(Object.entries(holes).map(([id, all]) =>
+      [id, Object.values(all).map(h => ({ hole: h.hole, average: h.over / h.times })).sort((a, b) => b.average - a.average)])) };
+}
+
 const USED = [0, 0, 0, 1, 1, 1, 2, 2, 2, 3, 3, 3, 4, 4, 4, 5, 5, 6, 6, 7, 8]; // how many of your best count, by how many you have (5.2a)
 const EXTRA = { 3: -2, 4: -1, 6: -1 };
 // Goes through your rounds in order. Gives your handicap now, how many rounds counted, and what it was before each round.

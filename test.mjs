@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { greenYards, middleOf, nearestHole, bearing, halfway, heightAt, playsLike, suggestClub, yards } from "./geo.js";
 const near = (a, b, tol) => assert.ok(Math.abs(a - b) < tol, `${a} is not close to ${b}`);
-import { total, toParText, courseHandicap, shotsOn, points, handicaps } from "./score.js";
+import { total, toParText, courseHandicap, shotsOn, points, handicaps, roundStats } from "./score.js";
 import { COURSES } from "./courses.js";
 const read = f => JSON.parse(readFileSync(new URL(f, import.meta.url)));
 
@@ -117,6 +117,13 @@ assert.equal(courseHandicap(17, outlane, "White"), 17);
 assert.deepEqual([courseHandicap(18, all["west-end"], "White"), courseHandicap(18, all["west-end"], "Red"), courseHandicap(-2, all["west-end"], "White")], [20, 22, -2]);
 assert.deepEqual([[1, 0], [1, 1], [2, 1], [18, 18], [2, 20], [3, 20], [18, -1], [17, -1]].map(([si, n]) => shotsOn({ si }, n)), [0, 1, 0, 1, 2, 1, -1, 0]);
 assert.deepEqual([points(card, over(0, 1).scores, 0), points(card, over(18, 1).scores, 18), points(card, { 1: 9 }, 0)], [36, 36, 0]);
+
+// Stats: two full rounds and a part one with putts and fairways
+const some = { ...over(18, 3), scores: { 1: 6, 2: 4 }, stats: { 1: { putts: 3 }, 2: { putts: 1, fairway: true } } };
+const st = roundStats([over(9, 1), { ...over(20, 2), stats: { 2: { fairway: false } } }, some], all);
+assert.deepEqual([st.full, st.average, st.best.toPar, st.putts, st.puttHoles, st.hit, st.fairways], [2, 14.5, 9, 4, 2, 1, 2]);
+assert.deepEqual([st.holes["west-end"][0], st.holes["west-end"].length], [{ hole: 1, average: 2 }, 18]); // 1, 2 and 3 over
+assert.deepEqual([roundStats([], all).best, roundStats([], all).average], [null, null]);
 
 // The icons on the photo are nothing without their styles.
 const page = readFileSync(new URL("./index.html", import.meta.url), "utf8"), css = page.slice(0, page.indexOf("</style>"));
