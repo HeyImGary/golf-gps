@@ -105,9 +105,11 @@ h2 { font-size: 16px; }
 select, input { font: inherit; font-size: 16px; color: inherit; min-height: 44px; padding: 0 10px; background: #fff; border: 1px solid #8a978b; border-radius: 10px; }
 #joinCode { width: 7.5em; text-transform: uppercase; }
 #carry, #typed { width: 5em; }
-#code { font-size: 18px; letter-spacing: 2px; }
-ol { padding-left: 20px; margin-bottom: 0; }
-ol:empty { display: none; }
+#code { letter-spacing: 2px; }
+#with ol { list-style: none; margin: 0; padding: 0; }
+#with li { display: flex; align-items: center; justify-content: space-between; padding: 8px 0; border-top: 1px solid var(--line); }
+#with li > b { text-align: right; font-size: 18px; }
+#with small { display: block; font-weight: 400; }
 #account button { white-space: nowrap; }
 #account p { font-size: 13px; color: var(--soft); }
 #index { font-size: 34px; font-weight: 700; line-height: 1.1; }
@@ -137,8 +139,7 @@ ol:empty { display: none; }
 #pick { padding: 14px 16px; }
 #pick > * + * { margin-top: 12px; }
 #tees, #facts, #roundFacts, #ends { display: flex; justify-content: space-around; text-align: center; }
-#ends { justify-content: space-between; }
-#with > * + * { margin-top: 8px; }
+#ends { border-top: 1px solid var(--line); padding-top: 6px; }
 #ends[hidden] { display: none; }
 .page #tees button { width: 72px; padding: 0; background: none; color: inherit; font-size: 14px; font-weight: 400; }
 .page #tees button[aria-pressed=true] { font-weight: 700; }
@@ -149,13 +150,17 @@ ol:empty { display: none; }
 :is(#facts, #roundFacts) b { display: block; font-size: 24px; line-height: 1.15; color: var(--ink); }
 .page #friends { width: 100%; background: none; }
 #now h2 { font-size: 20px; }
+#invite, #change { width: 100%; }
+#now:not(.photo) #nowTop { display: grid; grid-template-columns: 1fr auto; }
+#nowTotal { grid-area: 1 / 2 / 3; text-align: right; }
+#nowTotal b { display: block; font-size: 20px; line-height: 1.25; }
 #now > * + * { margin-top: 12px; }
 /* Before a round the course photo fills the top of the box, with what the weather means for you on it. */
 .photo #nowTop { position: relative; display: flex; flex-direction: column; height: 250px; margin: -14px -16px 0; padding: 14px 16px; border-radius: 13px 13px 0 0; overflow: hidden; isolation: isolate; color: #fff; }
 .photo #nowTop::before { content: ""; position: absolute; inset: 0; background: linear-gradient(rgb(8 16 10 / .72), rgb(8 16 10 / .4) 45%, rgb(8 16 10 / .88)); }
 .photo #nowTop > :not(img) { position: relative; }
 #nowPhoto { position: absolute; z-index: -1; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-#now:not(.photo) :is(#nowPhoto, #nowTemp, #verdict, #plan), .photo #ahead, #plan[hidden] { display: none; }
+#now:not(.photo) :is(#nowPhoto, #nowTemp, #verdict, #plan), .photo #nowTotal, #plan[hidden] { display: none; }
 .photo h2, .photo #nowScore { max-width: 230px; }
 .photo #nowScore { color: inherit; font-size: 14px; }
 #now #nowTemp { position: absolute; top: 14px; right: 16px; display: flex; align-items: center; gap: 8px; font-size: 34px; font-weight: 700; line-height: 1; }
@@ -270,6 +275,7 @@ tr.sub td { font-weight: 700; background: var(--tint); }
       <img id="nowPhoto" alt="">
       <h2 id="nowAt"></h2>
       <p id="nowScore" class="soft"></p>
+      <p id="nowTotal"></p>
       <p id="nowTemp"></p>
       <p id="verdict" aria-live="polite"></p>
     </div>
@@ -278,14 +284,14 @@ tr.sub td { font-weight: 700; background: var(--tint); }
       <div id="tee" role="group" aria-labelledby="teeTitle"></div>
       <div id="roundFacts"></div>
     </div>
-    <p id="ahead" class="soft"></p>
     <div id="with"></div>
     <button id="resume" class="go"></button>
+    <button id="invite"></button>
     <button id="change">Change course</button>
     <div id="ends"><button class="plain" data-do="finish">Finish round</button><button id="cancel" class="plain"></button></div>
   </section>
   <section class="box" id="together" hidden></section>
-  <p id="credits"><small><a href="https://open-meteo.com/">Weather by Open-Meteo</a><span id="forecastAge"></span><span id="photoCredit">. Photo by Chris Heaton (cropped), <a href="https://creativecommons.org/licenses/by-sa/2.0/">CC BY-SA 2.0</a></span></small></p>
+  <p id="credits"><small><a href="https://open-meteo.com/">Weather by Open-Meteo</a><span id="forecastAge"></span>. Photo by Chris Heaton (cropped), <a href="https://creativecommons.org/licenses/by-sa/2.0/">CC BY-SA 2.0</a></small></p>
 </main>
 <main id="courses" class="page" hidden>
   <h1>Courses</h1>
@@ -485,11 +491,10 @@ function draw() {
   $("length").textContent = `${Math.round(yards(tee, end))} yds`;
   $("reset").hidden = !moves[n];
   for (const k of ["front", "middle", "back"]) $(k).textContent = Math.round(d[k]);
-  $("msg").textContent = !me ? gpsMsg + " Yards from the tee."
-    : !here ? "Not at the course. Yards from the tee."
+  $("msg").textContent = !me ? gpsMsg
     : d.onGreen ? "You're on the green." : `GPS is within ${Math.round(me.acc)} yards.`;
-  $("msg").className = !here || me.acc > 15 ? "warn" : "";
-  $("msg").hidden = here && !d.onGreen && me.acc <= 15; // nothing to say when it's working well
+  $("msg").className = !me || me.acc > 15 ? "warn" : "";
+  $("msg").hidden = me && (!here || !d.onGreen && me.acc <= 15); // nothing to say when it's working well, or you're not on the course
 
   $("extras").hidden = !shots || p.finished || (live && p !== live.mine); // yours only, once the hole has a score
   const { putts, fairway } = stats()[n] ?? {};
@@ -671,7 +676,6 @@ function table(card, scores, links) {
   return `<thead><tr><th>Hole</th><th>Par</th><th>SI</th><th>Yards</th><th>Score</th><th>+/−</th></tr></thead>
     <tbody>${half("Out", card.slice(0, 9))}${half("In", card.slice(9))}</tbody>`;
 }
-const thru = t => t.holes ? `${t.strokes} (${toParText(t.toPar)}), ${t.holes} ${t.holes === 1 ? "hole" : "holes"}` : "No scores yet";
 // Everyone's scores side by side. Your own par and SI, as others may be on different tees.
 function groupTable(group, links) {
   const names = Object.fromEntries(group.map(q => [q.user_id, first(q.name)]));
@@ -692,14 +696,15 @@ const pointsFor = q => q.handicap == null ? null : points(cardOf(q), q.scores, s
 const fair = () => live.cards.every(q => q.handicap != null);
 const board = () => live.cards.map(q => ({ q, t: total(cardOf(q), q.scores), pts: pointsFor(q) }))
   .sort((a, b) => !a.t.holes - !b.t.holes || (fair() ? b.pts - 2 * b.t.holes - (a.pts - 2 * a.t.holes) : a.t.toPar - b.t.toPar))
-  .map(({ q, t, pts }) => `<li><b>${esc(first(q.name))}</b>: ${pts !== null && t.holes ? `<b>${pts} ${pts === 1 ? "point" : "points"}</b>, ` : ""}${thru(t)}${q.finished ? ", finished" : ""}</li>`).join("");
+  .map(({ q, t, pts }) => { const over = toParText(t.toPar), won = `${pts} ${pts === 1 ? "point" : "points"}`;
+    return `<li><span><b>${esc(first(q.name))}</b><small>${t.holes ? `${t.holes} ${t.holes === 1 ? "hole" : "holes"}` : "No scores yet"}${q.finished ? ", finished" : ""}</small></span>
+      ${t.holes ? `<b>${fair() ? won : over}<small>${t.strokes} strokes${fair() ? ", " + over : pts === null ? "" : ", " + won}</small></b>` : ""}</li>`; }).join("");
 function drawTogether(playing) {
-  const say = online.user ? "Invite friends" : "Sign in to invite", todo = online.user ? "start" : "signIn";
-  $("with").hidden = !playing;
-  $("with").innerHTML = live ? `<div class="row"><b>Playing with</b><span class="soft">Code</span><b id="code" aria-label="Round code ${[...live.code].join(" ")}">${live.code}</b></div><ol>${board()}</ol>
-    ${live.cards.length === 1 ? "<p class=\"soft\">Nobody has joined yet. Send them the link, or read out the code.</p>"
-      : fair() ? "" : `<small>${live.mine.handicap == null ? "Type your handicap in on Profile to play for points." : "In order of strokes until everyone has a handicap."}</small>`}
-    <div><button data-do="share">Send link</button></div>` : `<div class="row"><span>On your own</span><button data-do="${todo}">${say}</button></div>`;
+  $("with").hidden = !live;
+  if (live) $("with").innerHTML = `<ol>${board()}</ol>${live.cards.length === 1 ? "<p class=\"soft\">Nobody has joined yet. Send them the link, or read out the code.</p>" : ""}`;
+  $("invite").hidden = !playing;
+  $("invite").textContent = live ? "Send link" : online.user ? "Invite friends" : "Sign in to invite friends";
+  $("invite").dataset.do = live ? "share" : online.user ? "start" : "signIn";
   const state = live ? "in" : online.user ? "alone" : "out";
   $("together").hidden = live || state === "out" && !join;
   if (state === "alone" && $("together").dataset.state === state) return; // don't wipe a code being typed
@@ -726,17 +731,20 @@ function drawRound() {
   drawTogether(playing);
   $("now").hidden = false;
   $("now").classList.toggle("photo", !playing);
-  $("photoCredit").hidden = !!playing;
+  $("credits").hidden = !!playing;
   if ($("nowPhoto").getAttribute("src") !== course.photo) $("nowPhoto").src = course.photo;
   drawWeather();
   $("nowAt").textContent = course.name;
-  $("nowScore").textContent = myTees + " tees" + (playing ? ". " + (all.holes ? summary(all) : "No scores yet") : "");
+  $("nowScore").textContent = myTees + " tees";
+  $("nowTotal").innerHTML = live ? `<b id="code" aria-label="${[...live.code].join(" ")}">${live.code}</b><small>Round code</small>`
+    : all.holes ? `<b>${toParText(all.toPar)}</b><small>${all.strokes} strokes, ${all.holes} ${all.holes === 1 ? "hole" : "holes"}</small>` : "";
   $("resume").textContent = playing ? "Continue round" : "Play";
   $("change").hidden = !!locked;
   $("ends").hidden = !playing;
   $("cancel").textContent = live ? "Leave round" : "Cancel round";
   $("sum").textContent = `${course.name}, ${myTees} tees. ${all.holes ? (live ? "You: " : "") + summary(all) + (index === null ? "" : ". " + withShots(live?.mine ?? { course: course.id, tees: myTees, scores }, index)) : "No scores yet"}`;
   for (const b of document.querySelectorAll("[data-do=finish]")) b.disabled = !all.holes;
+  $("ends").firstChild.hidden = !all.holes;
   drawCourses(index, locked, playing);
   $("rows").innerHTML = live ? groupTable(live.cards, true) : table(card, scores, true);
 }
@@ -753,10 +761,8 @@ const degrees = h => Math.round(h.temp) + "°";
 function drawWeather() {
   const now = Date.now(), forecast = saved("forecast " + course.id, null), { day, hours } = forecast ? teeTimes(forecast, now) : { hours: [] };
   const chosen = hours.find(h => h.t === teeOff) ?? hours.find(h => new Date(h.t).getHours() >= 9) ?? hours[0];
-  const plan = chosen && roundWeather(forecast, day, chosen.t, now), next = day && roundWeather(forecast, day, now, now);
+  const plan = chosen && roundWeather(forecast, day, chosen.t, now);
   $("plan").hidden = !plan;
-  $("ahead").textContent = next ? `${degrees(next.out[0])}, ${next.wet ? next.wet.sky.toLowerCase() + (next.wet.hole ? " from " + clock(next.wet.t) : " likely now")
-    : next.maybe ? next.maybe.rain + "% chance of rain" : "dry for the next few hours"}.${now > day.rise ? ` Gets dark after ${clock(day.set)}.` : ""}` : "";
   $("forecastAge").textContent = day && now - forecast.got > 3600e3 ? `, from ${new Date(forecast.got).toLocaleDateString("en-GB", { weekday: "short" })} ${clock(forecast.got)}` : "";
   $("nowTemp").innerHTML = plan ? degrees(chosen) + skyIcon(sky(chosen), "#fff") : "";
   if (!plan) return $("verdict").textContent = "";
@@ -910,7 +916,7 @@ async function shareRound(begin) {
 }
 const joinRound = async code => { if (await shareRound((tees, own, from) => online.joinGame(code, tees, own, from))) go("course"); };
 $("together").onsubmit = e => { e.preventDefault(); joinRound($("joinCode").value); };
-$("together").onclick = $("with").onclick = async e => {
+$("together").onclick = $("invite").onclick = async e => {
   const what = e.target.dataset.do;
   if (what === "signIn") signIn();
   if (what === "start") shareRound(online.startGame);
