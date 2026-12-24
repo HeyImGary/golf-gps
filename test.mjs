@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { greenYards, middleOf, nearestHole, bearing, halfway, heightAt, playsLike, suggestClub, yards } from "./geo.js";
 const near = (a, b, tol) => assert.ok(Math.abs(a - b) < tol, `${a} is not close to ${b}`);
-import { scoreName, total, toParText, courseHandicap, shotsOn, points, handicaps, roundStats } from "./score.js";
+import { mostOn, scoreName, total, toParText, courseHandicap, shotsOn, points, handicaps, roundStats } from "./score.js";
 import { teeTimes, sky, roundWeather } from "./weather.js";
 import { COURSES } from "./courses.js";
 const read = f => JSON.parse(readFileSync(new URL(f, import.meta.url)));
@@ -126,6 +126,10 @@ assert.deepEqual([st.full, st.average, st.best.toPar, st.putts, st.puttHoles, st
 assert.deepEqual([st.holes["west-end"][0], st.holes["west-end"].length], [{ hole: 1, average: 2 }, 18]); // 1, 2 and 3 over
 assert.deepEqual([roundStats([], all).best, roundStats([], all).average], [null, null]);
 
+// Picking up: no handicap, scratch, one shot on the hardest 10, two on the hardest 2, more than the rules allow, giving one back.
+assert.deepEqual([null, 0, 10, 20, 72, -1].map(shots => mostOn({ par: 4, si: 2 }, shots)), [9, 6, 7, 8, 9, 6]);
+assert.equal(mostOn({ par: 4, si: 18 }, -1), 5);
+assert.equal(points([{ hole: 1, par: 4, si: 2 }], { 1: mostOn({ par: 4, si: 2 }, 20) }, 20), 0);
 const names = par => Array.from({ length: 9 }, (_, i) => scoreName(i + 1, par)).join();
 assert.equal(names(3), "Hole in one,Birdie,Par,Bogey,Double,Triple,,,");
 assert.equal(names(5), "Hole in one,Albatross,Eagle,Birdie,Par,Bogey,Double,Triple,");

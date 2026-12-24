@@ -19,6 +19,9 @@ export const shotsOn = (h, shots) => Math.floor(shots / 18) + (h.si <= (shots % 
 export const points = (card, scores, shots) => card.reduce((sum, h) =>
   sum + (scores[h.hole] ? Math.max(0, h.par + 2 + shotsOn(h, shots) - scores[h.hole]) : 0), 0);
 
+// The most a hole can count for, and what you put down if you pick up: par + 5 until you have a handicap, then two over par after your shots (3.1).
+export const mostOn = (h, shots) => h.par + (shots === null ? 5 : Math.min(5, 2 + shotsOn(h, shots)));
+
 // What the putts, fairways and scores you've put in add up to. holes is hardest first for each course: [{ hole, average }, …]
 export function roundStats(rounds, courses) {
   let full = 0, over = 0, best = null, putts = 0, puttHoles = 0, hit = 0, fairways = 0;
@@ -51,8 +54,7 @@ export function handicaps(rounds, courses) {
     const course = courses[r.course], card = course.cards[r.tees], [rating, slope] = course.ratings[r.tees];
     if (!card.every(h => r.scores[h.hole])) continue;
     const shots = index === null ? null : courseHandicap(index, course, r.tees);
-    // The most a hole can count for: par + 5 at first, then two over par after your shots (3.1)
-    const gross = card.reduce((sum, h) => sum + Math.min(r.scores[h.hole], h.par + (shots === null ? 5 : Math.min(5, 2 + shotsOn(h, shots)))), 0);
+    const gross = card.reduce((sum, h) => sum + Math.min(r.scores[h.hole], mostOn(h, shots)), 0);
     const diff = tenth((gross - rating) * 113 / slope);
     best = [...best, diff].slice(-20);
     const better = index === null ? 0 : tenth(index - diff);
