@@ -192,6 +192,10 @@ table { width: 100%; border-collapse: collapse; text-align: center; margin: 8px 
 th { font-size: 12px; font-weight: 500; color: var(--soft); }
 td, th { border-bottom: 1px solid var(--line); padding: 2px; height: 34px; }
 dialog td button { width: 100%; min-height: 40px; padding: 0; background: none; }
+dialog td .set { background: var(--tint); font-weight: 600; }
+#pad { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 12px 0 8px; }
+#pad button { min-height: 52px; padding: 0; font-size: 18px; font-weight: 600; }
+#pad [aria-pressed=true] { background: var(--green); color: #fff; }
 td small { display: block; font-size: 11px; line-height: 1.1; }
 tr.sub small { display: inline; font-size: 12px; font-weight: 600; }
 tr.sub td { font-weight: 700; background: var(--tint); }
@@ -239,8 +243,15 @@ tr.sub td { font-weight: 700; background: var(--tint); }
 <dialog id="round" aria-labelledby="roundTitle">
   <form method="dialog"><h2 id="roundTitle">My round</h2><button class="plain">Close</button></form>
   <p id="sum"></p>
+  <small>Tap a score to change it.</small>
   <div class="scroll"><table id="rows"></table></div>
   <button class="go" data-do="finish">Finish and save round</button>
+</dialog>
+<dialog id="enter" aria-labelledby="enterTitle">
+  <form method="dialog"><h2 id="enterTitle"></h2><button class="plain">Close</button></form>
+  <p id="enterPar" class="soft"></p>
+  <div id="pad"></div>
+  <button id="noScore" class="plain">Clear score</button>
 </dialog>
 <dialog id="shot" aria-labelledby="shotTitle">
   <form method="dialog"><h2 id="shotTitle"></h2><button class="plain">Close</button></form>
@@ -536,10 +547,13 @@ $("reset").onclick = () => { target = null; move(null); frame(); };
 const player = () => live ? live.cards.find(q => q.id === picked) ?? live.mine : { scores, tees: myTees };
 function setScore(step) {
   const p = player(), now = p.scores[hole.n], next = now ? now + step : course.cards[p.tees][hole.n - 1].par; // the first tap gives you par
-  if (next > 30) return;
+  if (next <= 30) putScore(p, hole.n, next);
+}
+// Anyone in a shared round can change anyone's score, until that player finishes. 0 clears it.
+function putScore(p, n, next) {
   if (p.finished) return alert(`${first(p.name)} has finished, so that card can't be changed.`);
-  if (live) return online.setScore(p.id, hole.n, next || null), refresh();
-  if (next > 0) scores[hole.n] = next; else delete scores[hole.n];
+  if (live) return online.setScore(p.id, n, next || null), refresh();
+  if (next > 0) scores[n] = next; else delete scores[n];
   localStorage.setItem("scores", JSON.stringify(scores));
   draw();
 }
@@ -632,9 +646,11 @@ $("less").onclick = () => setScore(-1);
 $("more").onclick = () => setScore(1);
 
 const summary = t => `${t.strokes} strokes, ${toParText(t.toPar)}${t.toPar ? "" : " par"}, ${t.holes} ${t.holes === 1 ? "hole" : "holes"}`;
+// A score you can tap to change. id is the card it's on, in a shared round.
+const setButton = (n, score, id = "", name = "") => `<button class="set" data-set="${n}" data-card="${id}" aria-label="${name && esc(name) + ", "}hole ${n}, ${score ?? "no score"}. Change">${score ?? "–"}</button>`;
 function table(card, scores, links) {
   const row = h => `<tr><td>${links ? `<button data-hole="${h.hole}" aria-label="Go to hole ${h.hole}">${h.hole}</button>` : h.hole}</td>
-    <td>${h.par}</td><td>${h.si}</td><td>${h.yards}</td><td>${scores[h.hole] ?? "–"}</td><td>${scores[h.hole] ? toParText(scores[h.hole] - h.par) : ""}</td></tr>`;
+    <td>${h.par}</td><td>${h.si}</td><td>${h.yards}</td><td>${links ? setButton(h.hole, scores[h.hole]) : scores[h.hole] ?? "–"}</td><td>${scores[h.hole] ? toParText(scores[h.hole] - h.par) : ""}</td></tr>`;
   const half = (name, holes) => { const t = total(holes, scores), add = k => holes.reduce((a, h) => a + h[k], 0);
     return holes.map(row).join("") + `<tr class="sub"><td>${name}</td><td>${add("par")}</td><td></td><td>${add("yards")}</td>
       <td>${t.strokes || "–"}</td><td>${t.holes ? toParText(t.toPar) : ""}</td></tr>`; };
@@ -646,7 +662,7 @@ const thru = t => t.holes ? `${t.strokes} (${toParText(t.toPar)}), ${t.holes} ${
 function groupTable(group, links) {
   const names = Object.fromEntries(group.map(q => [q.user_id, first(q.name)]));
   const cell = (q, n) => { const by = q.entered[n]?.by; // say who typed it, if it wasn't the player
-    return `<td>${q.scores[n] ?? "–"}${q.scores[n] && by !== q.user_id && names[by] ? `<small>by ${esc(names[by])}</small>` : ""}</td>`; };
+    return `<td>${links && !q.finished ? setButton(n, q.scores[n], q.id, first(q.name)) : q.scores[n] ?? "–"}${q.scores[n] && by !== q.user_id && names[by] ? `<small>by ${esc(names[by])}</small>` : ""}</td>`; };
   const sub = (name, from, to) => `<tr class="sub"><td>${name}</td><td></td><td></td>${group.map(q => { const t = total(cardOf(q).slice(from, to), q.scores);
     return `<td>${t.holes ? `${t.strokes} <small>${toParText(t.toPar)}</small>` : "–"}</td>`; }).join("")}</tr>`;
   const half = (name, from) => cardOf(group[0]).slice(from, from + 9).map(h => `<tr><td>${links ? `<button data-hole="${h.hole}" aria-label="Go to hole ${h.hole}">${h.hole}</button>` : h.hole}</td>
@@ -922,9 +938,34 @@ async function pickNearest() {
 }
 $("open").onclick = () => { drawRound(); $("round").showModal(); };
 $("rows").onclick = e => {
-  const n = e.target.dataset.hole;
+  const { hole: n, set, card: id } = e.target.dataset;
   if (n) { $("round").close(); show(course.holes[n - 1]); }
+  if (set) enterScore(+set, id);
 };
+// The number pad for one score on the card. Looks the player up again when you tap, as their card may have changed meanwhile.
+let entering = null;
+const whose = id => live ? live.cards.find(q => q.id === id) : player();
+function enterScore(n, id) {
+  const p = whose(id);
+  if (!p) return;
+  const now = p.scores[n];
+  entering = { n, id };
+  $("enterTitle").textContent = (live ? (p === live.mine ? "You" : first(p.name)) + ", hole " : "Hole ") + n;
+  $("enterPar").textContent = "Par " + course.cards[p.tees][n - 1].par;
+  $("pad").innerHTML = Array.from({ length: Math.max(12, now ?? 0) }, (_, i) => `<button data-n="${i + 1}" aria-pressed="${i + 1 === now}">${i + 1}</button>`).join("");
+  $("noScore").hidden = !now;
+  $("enter").showModal();
+}
+function enter(value) {
+  const { n, id } = entering, p = whose(id);
+  $("enter").close();
+  if (!p) return alert("That card isn't in your round any more.");
+  putScore(p, n, value);
+  drawRound();
+  $("rows").querySelector(`[data-set="${n}"][data-card="${id}"]`)?.focus();
+}
+$("pad").onclick = e => { const n = e.target.dataset.n; if (n) enter(+n); };
+$("noScore").onclick = () => enter(0);
 async function finish() {
   if (live) {
     if (!confirm("Finish your round? Your card is saved and can't be changed after.") || !await tryIt(() => online.finishGame(roundsStats(live.mine.scores)))) return;
