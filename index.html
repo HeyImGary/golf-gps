@@ -9,6 +9,17 @@
 * { box-sizing: border-box; }
 body { margin: 0; height: 100dvh; position: relative; overflow: hidden; background: #26351f; color: #fff;
   font: 16px/1.25 Verdana, system-ui, sans-serif; }
+/* Home and Profile lie on top of the course, so the photo keeps its size and place underneath. */
+#course, .page { position: absolute; inset: 0 0 calc(62px + env(safe-area-inset-bottom)); }
+.page { overflow-y: auto; background: #f3f6f1; color: #10240f; padding: max(18px, env(safe-area-inset-top)) max(14px, 50vw - 240px) 18px; }
+.page h1 { font-size: 26px; }
+.page h2 { font-size: 20px; margin: 0 0 6px; }
+.box { background: #fff; border-radius: 16px; padding: 14px; margin-top: 14px; }
+.box p { margin-bottom: 10px; }
+nav { position: absolute; inset: auto 0 0; display: flex; background: #0f1f10; padding-bottom: env(safe-area-inset-bottom); }
+nav button { flex: 1; min-height: 62px; font-size: 14px; color: #b9c9b6; }
+nav button[aria-current] { color: #fff; box-shadow: inset 0 4px #fbbf24; }
+nav svg { display: block; width: 24px; height: 24px; margin: 0 auto 2px; fill: currentColor; }
 #map { position: absolute; inset: 0; width: 100%; height: 100%; }
 header, #yards, footer { position: absolute; }
 header, #yards, #msg, #find, #reset, #open, #score { background: rgb(15 20 15 / .82); border-radius: 16px; }
@@ -29,7 +40,7 @@ button:focus-visible { outline: 3px solid #fbbf24; border-radius: 16px; }
 #arrow { display: inline-block; font-size: 24px; font-weight: bold; }
 #arrow[hidden] { display: none; }
 /* Kept clear of the Google logo and terms along the bottom edge. */
-footer { bottom: calc(26px + env(safe-area-inset-bottom)); left: 10px; right: 10px; display: flex; flex-direction: column;
+footer { bottom: 26px; left: 10px; right: 10px; display: flex; flex-direction: column;
   align-items: center; gap: 8px; text-align: center; pointer-events: none; }
 footer > * { pointer-events: auto; }
 #msg { padding: 6px 14px; font-size: 14px; }
@@ -43,11 +54,11 @@ footer > * { pointer-events: auto; }
 #strokes { display: block; font-size: 26px; line-height: 1.1; }
 dialog { width: min(480px, 100vw - 20px); max-height: calc(100dvh - 20px); border: 0; border-radius: 16px; padding: 14px;
   background: #fff; color: #10240f; }
-dialog form { margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; }
+dialog form, .page form { margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; }
 dialog h2 { font-size: 20px; margin: 8px 0; }
 select { font: inherit; min-height: 44px; padding: 0 8px; border-radius: 10px; }
-dialog button { background: #14532d; border-radius: 12px; padding: 0 16px; }
-dialog button:disabled { opacity: .45; }
+dialog button, .page button { background: #14532d; border-radius: 12px; padding: 0 16px; }
+dialog button:disabled, .page button:disabled { opacity: .45; }
 #sum { font-size: 18px; font-weight: bold; margin: 6px 0 10px; }
 table { width: 100%; border-collapse: collapse; text-align: center; margin-bottom: 14px; }
 td, th { border-bottom: 1px solid #d4dbd2; padding: 3px 2px; font-size: 15px; }
@@ -56,15 +67,14 @@ tr.sub td { font-weight: bold; background: #eef4ec; padding: 9px 2px; }
 #players { display: flex; gap: 6px; max-width: 100%; overflow-x: auto; }
 #players button { min-height: 44px; padding: 0 12px; white-space: nowrap; background: rgb(15 20 15 / .82); border-radius: 12px; }
 #players button[aria-pressed=true] { background: #fff; color: #10240f; }
-#together { background: #eef4ec; border-radius: 12px; padding: 10px; margin: 8px 0; font-size: 14px; }
 #together form { justify-content: flex-start; gap: 8px; margin-top: 8px; }
 #together input { font: inherit; font-size: 16px; min-height: 44px; width: 8em; padding: 0 8px; text-transform: uppercase; border: 1px solid #5b6b58; border-radius: 10px; }
-#together ol { padding-left: 24px; font-size: 16px; }
+#together ol, #board { padding-left: 24px; font-size: 16px; }
 #code { font-size: 24px; letter-spacing: 3px; }
 .scroll { overflow-x: auto; }
 td small { display: block; font-size: 11px; }
-#top, #account { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
-#account { background: #eef4ec; border-radius: 12px; padding: 10px; margin: 8px 0; font-size: 14px; }
+#account { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+#account p { margin: 0; }
 details { border-bottom: 1px solid #d4dbd2; padding: 10px 0; }
 summary { cursor: pointer; }
 #credit a { color: inherit; }
@@ -82,6 +92,7 @@ summary { cursor: pointer; }
 </style>
 </head>
 <body>
+<div id="course">
 <div id="map" aria-label="Aerial photo of the hole. Tap to measure to a spot."></div>
 <header>
   <button id="prev" aria-label="Previous hole">◀</button>
@@ -111,19 +122,35 @@ summary { cursor: pointer; }
   </div>
   <span id="credit">Course <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>. <a href="https://open-meteo.com/">Weather by Open-Meteo</a>. Heights © Environment Agency</span>
 </footer>
+</div>
 <dialog id="round" aria-labelledby="roundTitle">
   <form method="dialog"><h2 id="roundTitle">My round</h2><button>Close</button></form>
-  <div id="top"><label>Tees <select id="tees"></select></label> <button id="openPast">Past rounds</button></div>
-  <div id="together"></div>
   <p id="sum"></p>
+  <ol id="board"></ol>
   <div class="scroll"><table id="rows"></table></div>
-  <button id="finish">Finish and save round</button>
+  <button data-do="finish">Finish and save round</button>
 </dialog>
-<dialog id="history" aria-labelledby="historyTitle">
-  <form method="dialog"><h2 id="historyTitle">Past rounds</h2><button>Close</button></form>
-  <div id="account"><p id="who"></p><button id="sign"></button></div>
-  <div id="past"></div>
-</dialog>
+<main id="home" class="page">
+  <h1 id="hello">Welcome</h1>
+  <p>Halifax West End</p>
+  <section class="box">
+    <h2 id="nowTitle"></h2>
+    <p id="now"></p>
+    <p><label>Tees <select id="tees"></select></label></p>
+    <button id="play"></button> <button id="done" data-do="finish">Finish round</button>
+  </section>
+  <section class="box" id="together"></section>
+</main>
+<main id="profile" class="page" hidden>
+  <h1 id="name"></h1>
+  <section class="box" id="account"><p id="who"></p><button id="sign"></button></section>
+  <section class="box"><h2>Past rounds</h2><div id="past"></div></section>
+</main>
+<nav aria-label="Main">
+  <button data-tab="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 12h3v9h5v-6h4v6h5v-9h3z"/></svg>Home</button>
+  <button data-tab="course"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 2h2v1l10 4-10 4v11H7z"/></svg>Course</button>
+  <button data-tab="profile"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7" r="5"/><path d="M2 22c0-6 5-8 10-8s10 2 10 8z"/></svg>Profile</button>
+</nav>
 <script src="supabase.js"></script>
 <script type="module">
 import * as online from "./online.js";
@@ -288,6 +315,16 @@ function setScore(step) {
   draw();
 }
 $("players").onclick = e => { const b = e.target.closest("button"); if (b) { picked = b.dataset.card; draw(); } };
+// Swaps between Home, Course and Profile. GPS and the photo only start once you open Course.
+let courseOpened = false;
+function go(tab) {
+  $("home").hidden = tab !== "home";
+  $("profile").hidden = tab !== "profile";
+  $("course").inert = tab !== "course";
+  for (const b of document.querySelectorAll("nav button")) b.toggleAttribute("aria-current", b.dataset.tab === tab);
+  if (tab === "course" && !courseOpened) { courseOpened = true; openCourse(); }
+}
+document.querySelector("nav").onclick = e => { const b = e.target.closest("button"); if (b) { go(b.dataset.tab); online.sync(); } };
 // Something changed online, or on this phone.
 function refresh() {
   const was = live;
@@ -308,7 +345,7 @@ function refresh() {
     joinRound(code);
   } else if (!askedToSignIn) {
     askedToSignIn = true;
-    $("round").showModal();
+    go("home");
   }
 }
 const setJoin = code => { join = code; if (code) localStorage.setItem("join", code); else localStorage.removeItem("join"); };
@@ -336,29 +373,38 @@ function groupTable(group, links) {
     + `<tr class="sub"><td>${name}</td><td></td><td></td>${group.map(q => `<td>${total(cards[q.tees].slice(from, from + 9), q.scores).strokes || "–"}</td>`).join("")}</tr>`;
   return `<thead><tr><th>Hole</th><th>Par</th><th>SI</th>${group.map(q => `<th>${esc(first(q.name))}</th>`).join("")}</tr></thead><tbody>${half("Out", 0)}${half("In", 9)}</tbody>`;
 }
+// Who's winning.
+const board = () => live.cards.map(q => ({ q, t: total(cards[q.tees], q.scores) })).sort((a, b) => !a.t.holes - !b.t.holes || a.t.toPar - b.t.toPar)
+  .map(({ q, t }) => `<li><b>${esc(first(q.name))}</b>: ${thru(t)}${q.finished ? ", finished" : ""}</li>`).join("");
 function drawTogether() {
-  const state = !online.user && !live ? "out" : live ? "in" : "alone";
+  const state = live ? "in" : online.user ? "alone" : "out";
+  $("board").innerHTML = live ? board() : "";
   if (state === "alone" && $("together").dataset.state === state) return; // don't wipe a code being typed
   $("together").dataset.state = state;
-  if (state === "out") $("together").innerHTML = `<p>${join ? "A friend has invited you to a round. Sign in to join." : "Sign in to play with friends and see each other's scores."}</p><button data-do="signIn">Sign in with Google</button>`;
-  else if (state === "alone") $("together").innerHTML = `<b>Play with friends</b><p>Start a round, then send them the link.</p><button data-do="start">Start a shared round</button>
+  if (state === "out") $("together").innerHTML = `<h2>Play with friends</h2><p>${join ? "A friend has invited you to a round. Sign in to join." : "Sign in to play together and see each other's scores."}</p><button data-do="signIn">Sign in with Google</button>`;
+  else if (state === "alone") $("together").innerHTML = `<h2>Play with friends</h2><p>Start a round, then send them the link.</p><button data-do="start">Start a shared round</button>
     <form id="joinForm"><label>Code <input id="joinCode" maxlength="6" autocomplete="off" required></label><button>Join</button></form>`;
-  else {
-    const board = live.cards.map(q => ({ q, t: total(cards[q.tees], q.scores) })).sort((a, b) => !a.t.holes - !b.t.holes || a.t.toPar - b.t.toPar);
-    $("together").innerHTML = `<p>Round code <b id="code">${live.code}</b></p><button data-do="share">Send link</button> <button data-do="leave">Leave round</button>
-      <ol>${board.map(({ q, t }) => `<li><b>${esc(first(q.name))}</b>: ${thru(t)}${q.finished ? ", finished" : ""}</li>`).join("")}</ol>`;
-  }
+  else $("together").innerHTML = `<h2>Playing together</h2><p>Round code <b id="code">${live.code}</b></p>
+    <button data-do="share">Send link</button> <button data-do="leave">Leave round</button><ol>${board()}</ol>`;
 }
 function drawRound() {
   const all = total(card, live?.mine.scores ?? scores);
   drawTogether();
-  $("sum").textContent = all.holes ? (live ? "You: " : "") + summary(all) : "No scores yet";
-  $("finish").disabled = !all.holes;
+  $("sum").textContent = `${$("tees").value} tees. ${all.holes ? (live ? "You: " : "") + summary(all) : "No scores yet"}`;
+  for (const b of document.querySelectorAll("[data-do=finish]")) b.disabled = !all.holes;
+  const playing = live || all.holes;
+  $("nowTitle").textContent = playing ? "Your round" : "Start a round";
+  $("now").textContent = playing ? (all.holes ? summary(all) : "No scores yet") : "Pick your tees, then head to the course.";
+  $("play").textContent = playing ? "Continue round" : "Play on my own";
+  $("done").hidden = !playing;
   $("rows").innerHTML = live ? groupTable(live.cards, true) : table(card, scores, true);
 }
 function drawPast() {
   const { user } = online, count = online.waiting().length;
-  $("who").textContent = user ? `Signed in as ${user.user_metadata.full_name ?? user.email}.` + (count ? ` ${count} not sent yet.` : " All rounds are saved online.")
+  const name = user && (user.user_metadata.full_name ?? user.email);
+  $("hello").textContent = name ? "Hello " + first(name) : "Welcome";
+  $("name").textContent = name || "Profile";
+  $("who").textContent = user ? "Signed in with Google." + (count ? ` ${count} not sent yet.` : " All rounds are saved online.")
     : "Sign in to keep your rounds safe if you lose or change your phone.";
   $("sign").textContent = user ? "Sign out" : "Sign in with Google";
   const open = new Set([...$("past").querySelectorAll("details[open]")].map(d => d.dataset.id));
@@ -366,7 +412,7 @@ function drawPast() {
     <summary><b>${new Date(r.date).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}</b>, ${r.tees} tees${r.waiting ? ", only on this phone" : ""}<br>${summary(total(cards[r.tees], r.scores))}${r.others.length ? `<br>With ${r.others.map(q => esc(first(q.name))).join(", ")}` : ""}</summary>
     <div class="scroll"><table>${r.others.length ? groupTable([r, ...r.others]) : table(cards[r.tees], r.scores)}</table></div><button data-remove="${r.id}">Delete this round</button></details>`).join("") || "<p>No rounds yet. Finish a round and it will show here.</p>";
 }
-$("openPast").onclick = () => { drawPast(); $("history").showModal(); online.sync(); };
+$("play").onclick = () => go("course");
 async function signIn() {
   const { error } = await online.signIn();
   if (error) alert("Couldn't sign in. Check your signal and try again.");
@@ -383,15 +429,16 @@ async function tryIt(job) {
 // Scores already typed can come into the shared round, or be saved as a round of their own.
 async function shareRound(begin) {
   const n = total(card, scores).holes;
-  const bring = n && confirm(`You already have scores for ${n} ${n === 1 ? "hole" : "holes"}. Bring them into this round?\n\nOK brings them in. Cancel saves them in Past rounds.`);
-  if (!await tryIt(() => begin($("tees").value, bring ? scores : {}))) return;
+  const bring = n && confirm(`You already have scores for ${n} ${n === 1 ? "hole" : "holes"}. Bring them into this round?\n\nOK brings them in. Cancel saves them on your profile.`);
+  if (!await tryIt(() => begin($("tees").value, bring ? scores : {}))) return false;
   if (n && !bring) online.keep({ date: Date.now(), tees: $("tees").value, scores });
   scores = {};
   localStorage.setItem("scores", "{}");
   picked = null;
   online.sync();
+  return true;
 }
-const joinRound = code => shareRound((tees, own) => online.joinGame(code, tees, own));
+const joinRound = async code => { if (await shareRound((tees, own) => online.joinGame(code, tees, own))) go("course"); };
 $("together").onsubmit = e => { e.preventDefault(); joinRound($("joinCode").value); };
 $("together").onclick = async e => {
   const what = e.target.dataset.do;
@@ -420,38 +467,23 @@ $("rows").onclick = e => {
   const n = e.target.dataset.hole;
   if (n) { $("round").close(); show(course.holes[n - 1]); }
 };
-$("finish").onclick = async () => {
+async function finish() {
   if (live) {
-    if (confirm("Finish your round? Your card is saved and can't be changed after.")) await tryIt(online.finishGame);
-    return;
+    if (!confirm("Finish your round? Your card is saved and can't be changed after.") || !await tryIt(online.finishGame)) return;
+  } else {
+    if (!confirm(`Finish this round and save it to your profile?\n${summary(total(card, scores))}`)) return;
+    online.keep({ date: Date.now(), tees: $("tees").value, scores }); // kept first, so a failure can't lose the scores
+    scores = {};
+    localStorage.setItem("scores", "{}");
+    online.sync();
   }
-  const t = total(card, scores);
-  if (!confirm(`Save this round and start a new one?\n${summary(t)}`)) return;
-  online.keep({ date: Date.now(), tees: $("tees").value, scores }); // kept first, so a failure can't lose the scores
-  scores = {};
-  localStorage.setItem("scores", "{}");
-  drawRound();
-  draw();
-  online.sync();
-};
+  $("round").close();
+  refresh();
+  go("profile");
+}
+for (const b of document.querySelectorAll("[data-do=finish]")) b.onclick = finish;
 $("find").onclick = () => { if (atCourse()) show(holeHere()); };
-try {
-  [course, cards, heights, key] = await Promise.all([
-    get("course.json").then(r => r.json()), get("scorecard.json").then(r => r.json()), get("heights.json").then(r => r.json()),
-    get("photo-key.txt").then(r => r.text()).then(t => t.trim())]);
-  card = cards[localStorage.getItem("tees")] ?? cards.White;
-  $("tees").innerHTML = Object.keys(cards).map(t => `<option${cards[t] === card ? " selected" : ""}>${t}</option>`).join("");
-  course.holes.forEach(place);
-  hole = course.holes[0];
-  const invite = new URLSearchParams(location.search).get("join");
-  setJoin(invite ?? localStorage.getItem("join")); // remembered while they sign in
-  if (invite) history.replaceState(null, "", location.pathname);
-  online.start(refresh);
-  draw();
-  getWeather();
-  setInterval(getWeather, 10 * 60e3);
-  addEventListener("visibilitychange", () => { if (!document.hidden) getWeather(); });
-  addEventListener("resize", frame);
+function openCourse() {
   window.startMap = startMap;
   const script = document.createElement("script");
   script.src = "https://maps.googleapis.com/maps/api/js?v=weekly&loading=async&libraries=marker&callback=startMap"
@@ -466,9 +498,27 @@ try {
     gpsMsg = e.code === 1 ? "Location is turned off for this page." : "GPS signal lost.";
     draw();
   }, { enableHighAccuracy: true, maximumAge: 2000, timeout: 20000 });
+}
+try {
+  [course, cards, heights, key] = await Promise.all([
+    get("course.json").then(r => r.json()), get("scorecard.json").then(r => r.json()), get("heights.json").then(r => r.json()),
+    get("photo-key.txt").then(r => r.text()).then(t => t.trim())]);
+  card = cards[localStorage.getItem("tees")] ?? cards.White;
+  $("tees").innerHTML = Object.keys(cards).map(t => `<option${cards[t] === card ? " selected" : ""}>${t}</option>`).join("");
+  course.holes.forEach(place);
+  hole = course.holes[0];
+  const invite = new URLSearchParams(location.search).get("join");
+  setJoin(invite ?? localStorage.getItem("join")); // remembered while they sign in
+  if (invite) history.replaceState(null, "", location.pathname);
+  online.start(refresh);
+  go(!join && (live || Object.keys(scores).length) ? "course" : "home"); // straight back to a round you're playing
+  getWeather();
+  setInterval(getWeather, 10 * 60e3);
+  addEventListener("visibilitychange", () => { if (!document.hidden) getWeather(); });
+  addEventListener("resize", frame);
 } catch (e) {
-  $("title").textContent = "Couldn't load";
-  $("msg").textContent = "Check your signal and open the page again.";
+  $("hello").textContent = "Couldn't load";
+  $("now").textContent = "Check your signal and open the page again.";
 }
 navigator.serviceWorker?.register("sw.js");
 </script>
