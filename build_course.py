@@ -40,6 +40,10 @@ for kind, tags, line in ways:
     green = min(greens, key=lambda g: yards(line[-1], middle(g)))
     holes[n] = {"n": n, "line": line, "green": green if yards(line[-1], middle(green)) < 15 else None}
 assert set(range(1, 17)) <= set(holes), f"Expected holes 1 to 16, got {sorted(holes)}"
+# The map starts hole 16 in the wrong place. Gary says the white tee is just off the 9th fairway, which fits the card's 487 yards.
+# Yellow and Red are placed on the strip by the 15th green to match the card.
+holes[16]["line"][0] = [53.730655, -1.904846]
+holes[16]["tees"] = {"Yellow": [53.7302, -1.904884], "Red": [53.73009, -1.904889]}
 # The club's 2026 card: 17 and 18 are holes 2 and 3 played again. The club plans a new 18 hole course for 2027/28.
 holes[17], holes[18] = {**holes[2], "n": 17}, {**holes[3], "n": 18}
 

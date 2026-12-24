@@ -49,6 +49,10 @@ for (const [tee, c] of Object.entries(cards)) {
 assert.deepEqual(total(card, {}), { holes: 0, strokes: 0, toPar: 0 });
 assert.deepEqual(total(card, { 1: 4, 7: 4, 18: 6 }), { holes: 3, strokes: 14, toPar: 2 });
 assert.deepEqual([0, 3, -2].map(toParText), ["Level", "+3", "−2"]);
+// Hole 16's tees were placed by hand, so check them against the card.
+const { line: l16, tees: t16 } = holes[15];
+for (const [tee, start] of Object.entries({ White: l16[0], ...t16 }))
+  near([start, ...l16.slice(1)].reduce((sum, p, i, l) => sum + (i ? yards(l[i - 1], p) : 0), 0), cards[tee][15].yards, 6);
 for (const h of holes) {
   const mid = h.line[0].map((v, i) => (v + h.line[1][i]) / 2);
   assert.equal(nearestHole(mid, holes).n, { 17: 2, 18: 3 }[h.n] ?? h.n);

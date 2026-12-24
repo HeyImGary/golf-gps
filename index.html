@@ -202,7 +202,7 @@ const moves = saved("moves", {});
 function place(h) {
   h.mapped ??= { line: h.line, green: h.green };
   const { tee, green: [dy, dx] = [0, 0] } = moves[h.n] ?? {}, shift = ([y, x]) => [y + dy, x + dx];
-  h.line = [tee ?? h.mapped.line[0], ...h.mapped.line.slice(1, -1), shift(h.mapped.line.at(-1))];
+  h.line = [tee ?? h.tees?.[$("tees").value] ?? h.mapped.line[0], ...h.mapped.line.slice(1, -1), shift(h.mapped.line.at(-1))];
   h.green = h.mapped.green.map(shift);
 }
 function move(change) {
@@ -362,6 +362,7 @@ function refresh() {
   if (!was !== !live) frame(); // the row of names needs room
   $("tees").value = live?.mine.tees ?? localStorage.getItem("tees") ?? "White";
   card = cards[$("tees").value];
+  course.holes.forEach(place); // some tees start from a different spot
   draw();
   drawRound();
   drawPast();
