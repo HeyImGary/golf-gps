@@ -124,6 +124,7 @@ ol:empty { display: none; }
 .page .open { display: flex; align-items: center; justify-content: space-between; width: 100%; background: #fff; color: inherit; border-radius: 14px; }
 .open > * { margin: 0; }
 .open span { font-weight: 400; }
+.page #cancel { float: right; }
 #bagTitle, #numbersTitle, #coursesTitle { outline: 0; }
 .page #where { background: none; color: inherit; padding: 0; display: flex; align-items: center; justify-content: space-between; text-align: left; }
 .page .venue { display: block; width: 100%; padding: 14px 16px; background: #fff; color: inherit; border-radius: 14px; text-align: left; }
@@ -215,6 +216,7 @@ tr.sub td { font-weight: 700; background: var(--tint); }
     <p id="now" class="soft"></p>
     <button id="play" class="go"></button>
     <button id="done" class="plain" data-do="finish">Finish round</button>
+    <button id="cancel" class="plain"></button>
   </section>
   <section class="box" id="together"></section>
 </main>
@@ -599,7 +601,7 @@ function drawTogether() {
     <form id="joinForm"><input id="joinCode" aria-label="Round code" placeholder="Code" maxlength="6" autocomplete="off" required><button>Join</button></form>`;
   else $("together").innerHTML = `<div class="row"><h2>Playing together</h2><b id="code" aria-label="Round code ${[...live.code].join(" ")}">${live.code}</b></div><ol>${board()}</ol>
     ${fair() ? "" : `<small>${live.mine.handicap == null ? "Type your handicap in on Profile to play for points." : "In order of strokes until everyone has a handicap."}</small>`}
-    <div class="row"><button data-do="share">Send link</button><button class="plain" data-do="leave">Leave round</button></div>`;
+    <div><button data-do="share">Send link</button></div>`;
 }
 // What your shots make of a score, once you have a handicap.
 function withShots(r, index) {
@@ -623,7 +625,8 @@ function drawRound() {
   $("nowTitle").textContent = playing ? "Your round" : "Start a round";
   $("now").textContent = playing ? (all.holes ? summary(all) : "No scores yet") : "";
   $("play").textContent = playing ? "Continue round" : "Play on my own";
-  $("done").hidden = !playing;
+  $("done").hidden = $("cancel").hidden = !playing;
+  $("cancel").textContent = live ? "Leave round" : "Cancel round";
   $("rows").innerHTML = live ? groupTable(live.cards, true) : table(card, scores, true);
 }
 function drawCourses(index, playing) {
@@ -741,7 +744,6 @@ $("together").onclick = async e => {
   const what = e.target.dataset.do;
   if (what === "signIn") signIn();
   if (what === "start") shareRound(online.startGame);
-  if (what === "leave" && confirm("Leave this round? Your scores in it will be deleted.")) tryIt(() => online.remove(live.mine));
   if (what === "share") {
     const url = `${location.origin}${location.pathname}?join=${live.code}`;
     if (navigator.share) navigator.share({ title: "Golf round", text: `Join my round. Code: ${live.code}`, url }).catch(() => {}); // closing the share sheet isn't an error
@@ -787,6 +789,14 @@ async function finish() {
   go("profile");
 }
 for (const b of document.querySelectorAll("[data-do=finish]")) b.onclick = finish;
+$("cancel").onclick = () => {
+  if (!confirm(live ? "Leave this round? Your scores in it will be deleted." : "Cancel this round? Its scores will be deleted.")) return;
+  if (live) return tryIt(() => online.remove(live.mine));
+  scores = {};
+  localStorage.setItem("scores", "{}");
+  localStorage.removeItem("stats");
+  refresh();
+};
 $("find").onclick = () => { if (atCourse()) show(holeHere()); };
 function openCourse() {
   window.startMap = startMap;
