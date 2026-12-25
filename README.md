@@ -1,4 +1,4 @@
-# Golf GPS
+# Between Clubs
 
 A free golf GPS and scorecard web app for Halifax West End and Outlane. It has no build step: `index.html` is the app.
 
