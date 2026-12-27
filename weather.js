@@ -1,4 +1,4 @@
-// What the forecast means for a round. Times are milliseconds. hours: [{ t, temp, rain (% chance), wind, gust, code }], sun: [{ rise, set }] for today and tomorrow.
+// What the forecast means for a round. Times are milliseconds. hours: [{ t, temp, rain (% chance), wind, from, gust, code }], sun: [{ rise, set }] for today and tomorrow.
 const HOUR = 3600e3;
 const ROUND = 4 * HOUR; // shortcut: everyone gets 4 hours for 18 holes, let people set their own if it's far out for them
 
@@ -22,4 +22,10 @@ export function roundWeather({ hours }, day, start, now) {
     wet: wet && { sky: sky(wet), t: wet.t, hole: wet.t <= from ? 0 : hole(wet.t) }, // hole 0: from the start
     maybe: maybe && !wet && { rain: maybe.rain, hole: maybe.t <= from ? 0 : hole(maybe.t) },
     rain: Math.max(...out.map(h => h.rain)), gust: Math.round(Math.max(...out.map(h => h.gust))) };
+}
+
+// The wind and temperature for the hour nearest now. A forecast over six hours old is too old to trust for yards.
+export function windNow({ got, hours }, now) {
+  const h = now - got < 6 * HOUR && hours.find(h => Math.abs(h.t - now) <= HOUR / 2);
+  return h && h.wind != null ? { mph: h.wind, from: h.from, temp: h.temp } : null;
 }

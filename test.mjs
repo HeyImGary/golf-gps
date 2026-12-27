@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { greenYards, middleOf, nearestHole, bearing, halfway, heightAt, playsLike, suggestClub, yards } from "./geo.js";
 const near = (a, b, tol) => assert.ok(Math.abs(a - b) < tol, `${a} is not close to ${b}`);
 import { mostOn, scoreName, total, toParText, courseHandicap, shotsOn, points, handicaps, roundStats } from "./score.js";
-import { teeTimes, sky, roundWeather } from "./weather.js";
+import { teeTimes, sky, roundWeather, windNow } from "./weather.js";
 import { COURSES } from "./courses.js";
 const read = f => JSON.parse(readFileSync(new URL(f, import.meta.url)));
 
@@ -149,6 +149,8 @@ assert.deepEqual(plan(9).maybe, { rain: 30, hole: 14 });
 assert.deepEqual([plan(10).wet.hole, plan(10).late, plan(10).gust], [14, false, 13]);
 assert.deepEqual([plan(12).late, plan(12).darkHole, plan(12).wet.hole, plan(13).wet.hole], [true, 17, 5, 0]);
 assert.equal(plan(10, at(10, 45)).end, at(14, 45)); // teeing off now, not at 10
+const windy = { got: at(9), hours: [9, 10, 16].map(h => ({ t: at(h), wind: h, from: 270, temp: 5 })) };
+assert.deepEqual([windNow(windy, at(9, 20)).mph, windNow(windy, at(9, 40)).mph, windNow(windy, at(12)), windNow(windy, at(16))], [9, 10, null, null]); // no hour near, then too old
 assert.equal(sky(forecast.hours[14]), "Snow");
 const june = { sun: [{ rise: at(4, 40), set: at(21, 40) }], hours: forecast.hours };
 assert.deepEqual([teeTimes(june, at(3)).hours.length, new Date(teeTimes(june, at(3)).hours[0].t).getHours()], [16, 6]);
