@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { greenYards, middleOf, nearestHole, bearing, halfway, heightAt, playsLike, suggestClub, yards } from "./geo.js";
 const near = (a, b, tol) => assert.ok(Math.abs(a - b) < tol, `${a} is not close to ${b}`);
-import { mostOn, scoreName, total, toParText, courseHandicap, shotsOn, points, handicaps, roundStats } from "./score.js";
+import { mostOn, scoreName, total, toParText, courseHandicap, shotsOn, points, handicaps, roundStats, fitDetails } from "./score.js";
 import { teeTimes, sky, roundWeather, windNow } from "./weather.js";
 import { COURSES } from "./courses.js";
 const read = f => JSON.parse(readFileSync(new URL(f, import.meta.url)));
@@ -123,6 +123,12 @@ assert.deepEqual([points(card, over(0, 1).scores, 0), points(card, over(18, 1).s
 const some = { ...over(18, 3), scores: { 1: 6, 2: 4 }, stats: { 1: { putts: 3 }, 2: { putts: 1, fairway: true } } };
 const st = roundStats([over(9, 1), { ...over(20, 2), stats: { 2: { fairway: false } } }, some], all);
 assert.deepEqual([st.full, st.average, st.best.toPar, st.putts, st.puttHoles, st.hit, st.fairways], [2, 14.5, 9, 4, 2, 1, 2]);
+const told = roundStats([{ ...over(9, 1), stats: { 1: { gir: true }, 2: { fairway: false, miss: "L", gir: false, sand: 1, chips: 2, pens: 1 }, 3: { putts: 2 } } }], all);
+assert.deepEqual([told.left, told.right, told.gir, told.greens, told.tracked, told.sand, told.chips, told.pens], [1, 0, 1, 2, 2, 1, 2, 1]);
+assert.deepEqual(fitDetails({ gir: false, putts: 3, sand: 1, chips: 2 }, 5), { gir: false, putts: 3, sand: 1, chips: 0 });
+// The database turns away more than 2,000 characters a round, so every detail on all 18 holes must fit.
+const fullest = Object.fromEntries(Array.from({ length: 18 }, (_, i) => [i + 1, { fairway: false, miss: "L", gir: false, putts: 10, sand: 5, chips: 5, pens: 5 }]));
+assert.ok(JSON.stringify(fullest, null, 1).replace(/\n */g, " ").length < 2000);
 assert.deepEqual([st.holes["west-end"][0], st.holes["west-end"].length], [{ hole: 1, average: 2 }, 18]); // 1, 2 and 3 over
 assert.deepEqual([roundStats([], all).best, roundStats([], all).average], [null, null]);
 

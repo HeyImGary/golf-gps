@@ -22,9 +22,18 @@ export const points = (card, scores, shots) => card.reduce((sum, h) =>
 // The most a hole can count for, and what you put down if you pick up: par + 5 until you have a handicap, then two over par after your shots (3.1).
 export const mostOn = (h, shots) => h.par + (shots === null ? 5 : Math.min(5, 2 + shotsOn(h, shots)));
 
-// What the putts, fairways and scores you've put in add up to. holes is hardest first for each course: [{ hole, average }, …]
+// Cuts hole details down to what the score allows, if it was lowered after. The first shot is always the tee shot.
+export function fitDetails(s, strokes) {
+  let left = strokes - 1;
+  const fit = { ...s };
+  for (const k of ["putts", "pens", "sand", "chips"]) if (fit[k] != null) { fit[k] = Math.min(fit[k], left); left -= fit[k]; }
+  return fit;
+}
+
+// What the hole details and scores you've put in add up to. holes is hardest first for each course: [{ hole, average }, …]
 export function roundStats(rounds, courses) {
   let full = 0, over = 0, best = null, putts = 0, puttHoles = 0, hit = 0, fairways = 0;
+  const missed = { L: 0, R: 0, S: 0 }, more = { gir: 0, greens: 0, tracked: 0, sand: 0, chips: 0, pens: 0 };
   const holes = {};
   for (const r of rounds) {
     const card = courses[r.course].cards[r.tees], t = total(card, r.scores);
@@ -35,9 +44,12 @@ export function roundStats(rounds, courses) {
       seen.times++; seen.over += r.scores[h.hole] - h.par;
       if (s.putts != null) { putts += s.putts; puttHoles++; }
       if (s.fairway != null) { fairways++; hit += s.fairway; }
+      if (s.miss) missed[s.miss]++;
+      if (s.gir != null) { more.greens++; more.gir += s.gir; }
+      if (s.gir != null || s.sand || s.chips || s.pens) { more.tracked++; for (const k of ["sand", "chips", "pens"]) more[k] += s[k] ?? 0; }
     }
   }
-  return { full, average: full ? over / full : null, best, putts, puttHoles, hit, fairways,
+  return { full, average: full ? over / full : null, best, putts, puttHoles, hit, fairways, left: missed.L, right: missed.R, short: missed.S, ...more,
     holes: Object.fromEntries(Object.entries(holes).map(([id, all]) =>
       [id, Object.values(all).map(h => ({ hole: h.hole, average: h.over / h.times })).sort((a, b) => b.average - a.average)])) };
 }

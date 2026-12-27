@@ -28,7 +28,7 @@ svg { display: block; width: 22px; height: 22px; margin: 0 auto 1px; fill: curre
 /* Course */
 #map { position: absolute; inset: 0; width: 100%; height: 100%; }
 header, #yards, footer { position: absolute; }
-header, #yards, #msg, #reset, #bar, #players button, #measure, #extras > * { background: var(--glass); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); border-radius: 14px; }
+header, #yards, #msg, #reset, #bar, #players button, #measure, #extras { background: var(--glass); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); border-radius: 14px; }
 header { top: max(8px, env(safe-area-inset-top)); left: 10px; right: 10px; max-width: 340px; margin: auto;
   display: flex; align-items: center; justify-content: space-between; text-align: center; }
 header h1 { font-size: 17px; line-height: 1.2; }
@@ -65,13 +65,7 @@ footer > * { pointer-events: auto; }
 #measure { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); width: 68px; padding: 8px 0; font-size: 11px; font-weight: 500; line-height: 1.2; }
 #measure b { display: block; font-size: 24px; line-height: 1.1; }
 #measure.on { background: #fff; color: var(--ink); }
-#extras { display: flex; gap: 6px; font-size: 13px; }
-#extras[hidden] { display: none; }
-#extras > * { display: flex; align-items: center; }
-#extras span { width: 52px; }
-#extras div button { font-size: 20px; font-weight: 400; }
-#fairway { padding: 0 12px; font-size: 13px; font-weight: 500; }
-#fairway[hidden] { display: none; }
+#extras { max-width: min(340px, 100%); padding: 0 14px; font-size: 13px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #miss { color: #fff; }
 #credit { font-size: 10px; text-shadow: 0 0 3px #000, 0 0 3px #000; }
 #credit a { color: inherit; text-decoration: none; }
@@ -207,6 +201,17 @@ dialog td .set { background: var(--tint); font-weight: 600; }
 #pad { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 12px 0 8px; }
 #pad button { min-height: 62px; padding: 6px 2px; font-size: 18px; font-weight: 600; line-height: 1.2; align-content: start; }
 #pickedUp { width: 100%; }
+#details { margin-bottom: 0; border-radius: 16px 16px 0 0; padding-bottom: max(16px, env(safe-area-inset-bottom)); }
+#details > div { margin-top: 12px; }
+.answers { display: flex; gap: 8px; margin-top: 6px; }
+.answers button { flex: 1; padding: 0; }
+.answers [aria-pressed=true] { background: var(--green); color: #fff; }
+#counts { list-style: none; margin: 12px 0 0; padding: 0; }
+#counts li { display: flex; align-items: center; border-top: 1px solid var(--line); padding: 6px 0; }
+#counts li[hidden] { display: none; }
+#counts span { flex: 1; }
+#counts b { width: 44px; text-align: center; font-size: 18px; }
+#counts button { font-size: 22px; font-weight: 400; }
 #login > * + * { margin-top: 12px; }
 #loginSay { overflow-wrap: anywhere; }
 #login form[hidden] { display: none; }
@@ -242,10 +247,7 @@ tr.sub td { font-weight: 700; background: var(--tint); }
   <button id="reset" hidden>Reset tee and green</button>
   <p id="msg">Looking for GPS…</p>
   <div id="players" role="group" aria-label="Whose score" hidden></div>
-  <div id="extras" role="group" aria-label="Putts and fairway" hidden>
-    <div><button id="fewer" aria-label="One putt less">−</button><span id="putts" aria-live="polite"></span><button id="extra" aria-label="One putt more">+</button></div>
-    <button id="fairway"></button>
-  </div>
+  <button id="extras" hidden></button>
   <div id="bar">
     <button id="blob"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1l5.500 5.500-1.400 1.400L13 4.800V11h-2V4.800L7.900 7.900 6.500 6.500zM12 13a5 5 0 1 0 0 10 5 5 0 0 0 0-10zm0 2a3 3 0 1 1 0 6 3 3 0 0 1 0-6z"/></svg>Picked up</button>
     <div id="score" role="group" aria-label="Score">
@@ -271,6 +273,14 @@ tr.sub td { font-weight: 700; background: var(--tint); }
   <div id="pad"></div>
   <button id="pickedUp"></button>
   <button id="noScore" class="plain">Clear score</button>
+</dialog>
+<dialog id="details" aria-labelledby="detailsTitle">
+  <form method="dialog"><h2 id="detailsTitle"></h2><button class="plain">Close</button></form>
+  <div id="offTee" role="group" aria-label="Fairway"><b>Fairway</b>
+    <div class="answers"><button data-fairway="L">Left</button><button data-fairway="">Hit</button><button data-fairway="R">Right</button><button data-fairway="S">Short</button></div></div>
+  <div role="group" aria-labelledby="girAsk"><b id="girAsk"></b>
+    <div class="answers"><button data-gir="1">Yes</button><button data-gir="">No</button></div></div>
+  <ul id="counts"></ul>
 </dialog>
 <dialog id="login" aria-labelledby="loginTitle">
   <form method="dialog"><h2 id="loginTitle"></h2><button class="plain">Close</button></form>
@@ -374,7 +384,7 @@ addEventListener("error", async e => {
 <script type="module">
 import * as online from "./online.js";
 import { COURSES } from "./courses.js";
-import { mostOn, scoreName, total, toParText, courseHandicap, points, handicaps, roundStats } from "./score.js";
+import { mostOn, scoreName, total, toParText, courseHandicap, points, handicaps, roundStats, fitDetails } from "./score.js";
 import { teeTimes, sky, roundWeather, windNow } from "./weather.js";
 import { toXY, fromXY, yards, greenYards, middleOf, nearestHole, yardsToLine, bearing, halfway, heightAt, playsLike, suggestClub } from "./geo.js";
 const esc = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt()};`);
@@ -407,17 +417,18 @@ function move(change) {
   draw();
 }
 
-// Putts and fairways for the round you're playing, kept on this phone until you finish. of is the shared round's card, or null on your own.
+// Hole details for the round you're playing, kept on this phone until you finish: { hole number: { fairway, miss, gir, putts, sand, chips, pens } }.
+// miss is L, R or S(hort), and counts of 0 are left out except putts. Short names, as the database only takes 2,000 characters a round. of is the shared round's card, or null on your own.
 // shortcut: a round played on two phones only keeps the putts from the one that finishes it, send them as you go if anyone does that
 const playing = () => live?.mine.id ?? null;
 const stats = () => { const s = saved("stats", null); return s && s.of === playing() ? s.holes : {}; };
 const keepStats = holes => localStorage.setItem("stats", JSON.stringify({ of: playing(), holes }));
-// Only holes with a score, and never more putts than the score allows.
+// Only holes with a score, and never more shots than the score allows.
 const roundsStats = scores => Object.fromEntries(Object.entries(stats()).filter(([n]) => scores[n])
-  .map(([n, s]) => [n, s.putts == null ? s : { ...s, putts: Math.min(s.putts, scores[n] - 1) }]));
-function setStat(name, value) {
-  const { [name]: _, ...rest } = stats()[hole.n] ?? {};
-  keepStats({ ...stats(), [hole.n]: value === null ? rest : { ...rest, [name]: value } });
+  .map(([n, s]) => [n, fitDetails(s, scores[n])]));
+// Null takes a detail out.
+function setStats(changes) {
+  keepStats({ ...stats(), [hole.n]: Object.fromEntries(Object.entries({ ...stats()[hole.n], ...changes }).filter(([, v]) => v !== null)) });
   draw();
 }
 // The handicap you typed in, or the app's own guide.
@@ -525,10 +536,7 @@ function draw() {
   $("msg").hidden = me && (!here || !d.onGreen && me.acc <= 15); // nothing to say when it's working well, or you're not on the course
 
   $("extras").hidden = !shots || p.finished || (live && p !== live.mine); // yours only, once the hole has a score
-  const { putts, fairway } = stats()[n] ?? {};
-  $("putts").textContent = putts == null ? "Putts" : `${putts} ${putts === 1 ? "putt" : "putts"}`;
-  $("fairway").hidden = course.cards[p.tees][n - 1].par === 3;
-  $("fairway").textContent = fairway == null ? "Fairway?" : fairway ? "Fairway hit" : "Fairway missed";
+  drawDetails(n, course.cards[p.tees][n - 1].par, shots);
   const start = mark();
   $("measure").hidden = !here && !start;
   $("measure").className = start ? "on" : "";
@@ -548,6 +556,38 @@ function draw() {
   if (blowing) $("arrow").style.transform = `rotate(${blowing.from + 180 - heading}deg)`; // the way it blows on the photo
   if (map) onMap(() => drawMap(from, end, d)); // no signal: the yards still work without the photo
 }
+const COUNTS = { putts: ["Putts", "putt"], sand: ["Bunker shots", "bunker shot"], chips: ["Chips", "chip"], pens: ["Penalties", "penalty"] };
+$("counts").innerHTML = Object.entries(COUNTS).map(([k, [name]]) => `<li data-count="${k}"><span>${name}</span><button data-step="-1" aria-label="${name}, one less">−</button><b aria-live="polite"></b><button data-step="1" aria-label="${name}, one more">+</button></li>`).join("");
+// Shots on this hole not yet put down as something else. The first is always the tee shot.
+const spare = (s, shots) => shots - 1 - Object.keys(COUNTS).reduce((sum, k) => sum + (s[k] ?? 0), 0);
+function drawDetails(n, par, shots) {
+  const s = stats()[n] ?? {}, many = (k, one) => `${s[k]} ${s[k] === 1 ? one : one === "penalty" ? "penalties" : one + "s"}`;
+  $("extras").textContent = [s.fairway != null && (s.fairway ? "Fairway hit" : { L: "Missed left", R: "Missed right", S: "Short off the tee" }[s.miss] ?? "Fairway missed"),
+    s.gir != null && (s.gir ? "Green hit" : "Green missed"), ...Object.entries(COUNTS).map(([k, [, one]]) => s[k] != null && many(k, one))].filter(Boolean).join(" · ") || "Add hole details";
+  $("detailsTitle").textContent = `Hole ${n}, par ${par}`;
+  $("offTee").hidden = par === 3;
+  for (const b of document.querySelectorAll("[data-fairway]")) b.setAttribute("aria-pressed", s.fairway != null && (s.fairway ? "" : s.miss) === b.dataset.fairway);
+  $("girAsk").textContent = par === 3 ? "On the green with your first shot?" : `On the green in ${par - 2} shots?`;
+  for (const b of document.querySelectorAll("[data-gir]")) b.setAttribute("aria-pressed", s.gir === !!b.dataset.gir);
+  for (const li of $("counts").children) {
+    const k = li.dataset.count, [less, more] = li.querySelectorAll("button");
+    li.hidden = par === 3 && s.gir && k !== "putts"; // on in one, so there was nothing else
+    li.querySelector("b").textContent = s[k] ?? (k === "putts" ? "–" : 0);
+    less.disabled = s[k] == null;
+    more.disabled = spare(s, shots) < 1;
+  }
+}
+$("extras").onclick = () => $("details").showModal();
+$("details").onclick = e => {
+  const b = e.target.closest("button"), s = stats()[hole.n] ?? {}, on = b?.getAttribute("aria-pressed") === "true"; // tapping an answer again clears it
+  if (b?.dataset.fairway != null) setStats(on ? { fairway: null, miss: null } : { fairway: !b.dataset.fairway, miss: b.dataset.fairway || null });
+  if (b?.dataset.gir != null) setStats({ gir: on ? null : !!b.dataset.gir, ...(b.dataset.gir && !on && $("offTee").hidden ? { sand: null, chips: null, pens: null } : {}) });
+  if (b?.dataset.step) {
+    const k = b.closest("li").dataset.count, now = s[k];
+    if (b.dataset.step === "1") setStats({ [k]: k === "putts" && now == null ? Math.min(2, spare(s, player().scores[hole.n])) : (now ?? 0) + 1 }); // the first tap gives you 2 putts
+    else setStats({ [k]: now > 1 ? now - 1 : k === "putts" && now ? 0 : null }); // 0 putts is an answer too
+  }
+};
 // Google's map can break, like when its daily limit is used up. Scores and yards must carry on without it.
 function onMap(job) { try { job(); } catch (e) { console.warn("Map not drawn:", e); } }
 function drawMap(from, end, d) {
@@ -605,9 +645,6 @@ function putScore(p, n, next) {
   localStorage.setItem("scores", JSON.stringify(scores));
   draw();
 }
-$("extra").onclick = () => { const { putts } = stats()[hole.n] ?? {}, most = player().scores[hole.n] - 1; setStat("putts", Math.min(most, putts == null ? 2 : putts + 1)); }; // the first tap gives you 2
-$("fewer").onclick = () => { const { putts } = stats()[hole.n] ?? {}; setStat("putts", putts ? putts - 1 : null); };
-$("fairway").onclick = () => { const { fairway } = stats()[hole.n] ?? {}; setStat("fairway", fairway == null ? true : fairway ? false : null); };
 // Tap at your ball, walk to where it finishes, tap again.
 let shotPlays = 0;
 $("measure").onclick = () => {
@@ -864,9 +901,12 @@ function drawStats() {
     s.best && line("Best round", `${s.best.strokes} (${toParText(s.best.toPar)})<br><small>${courses[s.best.round.course].name}</small>`),
     s.full && line("Average round", signed(s.average)), s.full && line("Full rounds", s.full),
     s.puttHoles && line("Putts a hole", (s.putts / s.puttHoles).toFixed(1)),
-    s.fairways && line("Fairways hit", `${s.hit} of ${s.fairways} (${Math.round(100 * s.hit / s.fairways)}%)`)].filter(Boolean);
+    s.fairways && line("Fairways hit", `${s.hit} of ${s.fairways} (${Math.round(100 * s.hit / s.fairways)}%)`),
+    s.left + s.right + s.short > 0 && line("Missed fairways", [s.left && s.left + " left", s.right && s.right + " right", s.short && s.short + " short"].filter(Boolean).join(", ")),
+    s.greens && line("Greens in regulation", `${s.gir} of ${s.greens} (${Math.round(100 * s.gir / s.greens)}%)`),
+    ...(s.tracked ? [["Bunker shots", s.sand], ["Chips", s.chips], ["Penalties", s.pens]].map(([name, n]) => line(name, `${n} <small>in ${s.tracked} ${s.tracked === 1 ? "hole" : "holes"}</small>`)) : [])].filter(Boolean);
   const spots = (title, holes) => `<div><b>${title}</b><ul>${holes.map(h => line("Hole " + h.hole, signed(h.average))).join("")}</ul></div>`;
-  $("figures").innerHTML = (main.length ? `<section class="box"><ul>${main.join("")}</ul></section>` : `<p class="box soft">Finish a full round to see your stats. To add putts and fairways, score a hole first.</p>`)
+  $("figures").innerHTML = (main.length ? `<section class="box"><ul>${main.join("")}</ul></section>` : `<p class="box soft">Finish a full round to see your stats. To add fairways, greens and putts, score a hole first.</p>`)
     + Object.entries(s.holes).filter(([, holes]) => holes.length >= 6).map(([id, holes]) => `<section class="box"><h2>${courses[id].name}</h2><small>Your average on each hole, against par</small>
       <div class="halves">${spots("Hardest", holes.slice(0, 3))}${spots("Easiest", holes.slice(-3).reverse())}</div></section>`).join("");
 }
