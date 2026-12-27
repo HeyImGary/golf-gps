@@ -127,7 +127,7 @@ select, input { font: inherit; font-size: 16px; color: inherit; min-height: 44px
 .open > * { margin: 0; }
 .open span { font-weight: 400; }
 #bagTitle, #numbersTitle { outline: 0; }
-.venue { background: #fff; border: 1px solid var(--line); border-radius: 18px; overflow: hidden; margin-top: 14px; }
+.venue { position: relative; background: #fff; border: 1px solid var(--line); border-radius: 18px; overflow: hidden; margin-top: 14px; }
 .venue.on { border-color: var(--green); box-shadow: 0 0 0 1px var(--green); }
 .page .venue > button { position: relative; display: block; width: 100%; height: 150px; padding: 0; border-radius: 0; color: #fff; opacity: 1; }
 .page .venue.on > button { height: 160px; }
@@ -137,6 +137,9 @@ select, input { font: inherit; font-size: 16px; color: inherit; min-height: 44px
   background: linear-gradient(rgb(8 16 10 / 0), rgb(8 16 10 / .68) 45%, rgb(8 16 10 / .82)); }
 .venue strong { display: block; font-size: 24px; line-height: 1.15; }
 #pick { padding: 14px 16px; }
+.page #setHome { position: absolute; top: 10px; right: 10px; margin: 0; background: var(--glass); color: #fff; font-size: 13px; }
+#setHome svg { display: inline; width: 16px; height: 16px; margin: 0 6px 0 0; vertical-align: -3px; }
+.page #setHome[aria-pressed=true] { background: #fff; color: var(--green); }
 #pick > * + * { margin-top: 12px; }
 #tees, #facts, #roundFacts, #ends { display: flex; justify-content: space-around; text-align: center; }
 #ends { border-top: 1px solid var(--line); padding-top: 6px; }
@@ -319,10 +322,11 @@ tr.sub td { font-weight: 700; background: var(--tint); }
 </main>
 <main id="courses" class="page" hidden>
   <h1>Courses</h1>
-  <p id="locked" class="soft">Finish or cancel your round to change course.</p>
+  <p id="locked" class="soft"></p>
   <div id="courseCards"></div>
   <p id="photos"><small><a href="https://open-meteo.com/">Weather by Open-Meteo</a><span id="forecastAge"></span>. Photos by Chris Heaton (cropped), <a href="https://creativecommons.org/licenses/by-sa/2.0/">CC BY-SA 2.0</a></small></p>
   <div id="pick" hidden>
+    <button id="setHome"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 12h3v9h5v-6h4v6h5v-9h3z"/></svg><span></span></button>
     <div id="tees" role="group" aria-label="Tees"></div>
     <div id="facts" aria-live="polite"></div>
     <p id="noIndex" class="soft">Type your handicap in on Profile to see your shots.</p>
@@ -439,13 +443,17 @@ const mark = () => { const m = saved("mark", null); return m && Date.now() - m.a
 const isAt = (pt, c) => yardsToLine(pt, nearestHole(pt, c.holes).line) < 400;
 const atCourse = () => me && isAt(me.pt, course);
 
+// The course that's ready when you open the app, kept with your account. Another one you pick lasts until your round ends or you open the app again.
+const homeCourse = () => courses[online.notes().home]?.id;
+const backHome = () => { if (homeCourse()) localStorage.removeItem("course"); };
+let none = false; // no course picked yet, so the app asks for one. course is only a stand-in until then
 const inRound = () => live || Object.keys(scores).length || localStorage.getItem("started");
 // Asks for the course's weather, so your own location is never sent. Only when it's on show (Play, or Courses before a round),
 // and only if the forecast on this phone is over two hours old. It has the wind for each hour, so it lasts without signal too.
 let asking = null;
 async function getWeather() {
   const at = course, tab = document.querySelector("nav [aria-current]")?.dataset.tab;
-  const onShow = !document.hidden && (tab === "course" || tab === "courses" && !inRound());
+  const onShow = !document.hidden && !none && (tab === "course" || tab === "courses" && !inRound());
   if (!onShow || asking === at || weather && Date.now() - weather.got < 2 * 3600e3) return;
   asking = at;
   try {
@@ -672,6 +680,7 @@ $("players").onclick = e => { const b = e.target.closest("button"); if (b) { pic
 // Swaps between the tabs. GPS and the aerial photo only start once you open Play.
 let courseOpened = false;
 function go(tab) {
+  if (tab === "course" && none) tab = "courses";
   $("home").hidden = tab !== "home";
   $("courses").hidden = tab !== "courses";
   $("profile").hidden = tab !== "profile";
@@ -704,9 +713,14 @@ function refresh() {
   const was = live;
   live = online.live();
   if (live) live.mine.handicap = myIndex();
-  const before = course;
+  const before = course, asked = none;
   if (live) localStorage.setItem("course", live.mine.course);
-  useCourse(localStorage.getItem("course") ?? "west-end");
+  else if (was) backHome();
+  else if (course && !none && inRound()) localStorage.setItem("course", course.id); // a new home course can't move the round you're playing
+  const id = localStorage.getItem("course") ?? homeCourse() ?? (inRound() ? "west-end" : null);
+  none = !id;
+  useCourse(id ?? "west-end");
+  if (asked && !none) getWeather();
   myTees = teesAt(course.id);
   card = course.cards[myTees];
   course.holes.forEach(place); // some tees start from a different spot
@@ -793,7 +807,7 @@ function withShots(r, index) {
 function drawRound() {
   const { counted } = handicaps(online.pastRounds(), courses), typed = online.notes().handicap, index = myIndex(), shots = index !== null && courseHandicap(index, course, myTees);
   $("index").textContent = index === null ? "" : index < 0 ? "+" + -index : index.toFixed(1); // better than 0 is written with a plus
-  $("shots").textContent = index === null ? `Finish ${3 - counted} more full ${counted === 2 ? "round" : "rounds"} to see your handicap.`
+  $("shots").textContent = none && index !== null ? "Pick a course to see your shots." : index === null ? `Finish ${3 - counted} more full ${counted === 2 ? "round" : "rounds"} to see your handicap.`
     : `${course.name}, ${myTees} tees: you ${shots < 0 ? "give back" : "get"} ${Math.abs(shots)} ${Math.abs(shots) === 1 ? "shot" : "shots"}.`;
   $("indexFrom").textContent = typed == null ? "A guide, not official. Only full 18-hole rounds count." : "Typed in by you.";
   if (document.activeElement !== $("typed")) $("typed").value = typed ?? "";
@@ -801,16 +815,16 @@ function drawRound() {
   const locked = live || all.holes, playing = inRound();
   drawTogether(playing);
   $("now").hidden = false;
-  $("now").classList.toggle("photo", !playing);
-  $("credits").hidden = !!playing;
+  $("now").classList.toggle("photo", !playing && !none);
+  $("credits").hidden = !!playing || none;
   if ($("nowPhoto").getAttribute("src") !== course.photo) $("nowPhoto").src = course.photo;
   drawWeather();
-  $("nowAt").textContent = course.name;
-  $("nowScore").textContent = myTees + " tees";
+  $("nowAt").textContent = none ? "Where are you playing?" : course.name;
+  $("nowScore").textContent = none ? "Pick a course to get started. You can make it your home course too." : myTees + " tees";
   $("nowTotal").innerHTML = live ? `<b id="code" aria-label="${[...live.code].join(" ")}">${live.code}</b><small>Round code</small>`
     : all.holes ? `<b>${toParText(all.toPar)}</b><small>${all.strokes} strokes, ${all.holes} ${all.holes === 1 ? "hole" : "holes"}</small>` : "";
-  $("resume").textContent = playing ? "Continue round" : "Play";
-  $("change").hidden = !!locked;
+  $("resume").textContent = none ? "Pick a course" : playing ? "Continue round" : "Play";
+  $("change").hidden = !!locked || none;
   $("ends").hidden = !playing;
   $("cancel").textContent = live ? "Leave round" : "Cancel round";
   $("sum").textContent = `${course.name}, ${myTees} tees. ${all.holes ? (live ? "You: " : "") + summary(all) + (index === null ? "" : ". " + withShots(live?.mine ?? { course: course.id, tees: myTees, scores }, index)) : "No scores yet"}`;
@@ -853,9 +867,11 @@ function drawWeather() {
 $("tee").onclick = e => { const b = e.target.closest("button"); if (b) { teeOff = +b.dataset.t; drawWeather(); } };
 // Every course has a card. The one you've picked is open, and stays picked once a round has scores.
 function drawCourses(index, locked, playing) {
-  $("locked").hidden = !locked;
+  $("locked").hidden = !locked && !none;
+  $("locked").textContent = none ? "Pick a course to play." : "Finish or cancel your round to change course.";
+  const home = homeCourse();
   for (const c of Object.values(courses)) {
-    const box = document.querySelector(`[data-course="${c.id}"]`), on = c === course, tees = teesAt(c.id);
+    const box = document.querySelector(`[data-course="${c.id}"]`), on = c === course && !none, tees = teesAt(c.id);
     const add = k => c.cards[tees].reduce((sum, h) => sum + h[k], 0), yds = add("yards").toLocaleString("en-GB");
     const shots = index === null ? null : courseHandicap(index, c, tees), shotsName = Math.abs(shots) === 1 ? "shot" : "shots";
     box.classList.toggle("on", on);
@@ -863,7 +879,7 @@ function drawCourses(index, locked, playing) {
     top.disabled = !!locked;
     top.setAttribute("aria-expanded", on);
     box.querySelector("[data-line]").textContent = on ? "Pick your tees"
-      : `${tees} tees, ${yds} yards${shots === null ? "" : `, ${shots < 0 ? "−" : ""}${Math.abs(shots)} ${shotsName}`}`;
+      : `${c.id === home ? "Home course. " : ""}${tees} tees, ${yds} yards${shots === null ? "" : `, ${shots < 0 ? "−" : ""}${Math.abs(shots)} ${shotsName}`}`;
     if (!on) continue;
     if ($("pick").parentNode !== box) box.append($("pick"));
     $("facts").innerHTML = [[yds, "yards"], [add("par"), "par"], [shots === null ? "–" : shots < 0 ? "−" + -shots : shots, shotsName + " for you"]]
@@ -874,7 +890,9 @@ function drawCourses(index, locked, playing) {
   $("play").textContent = playing ? "Continue round" : "Play";
   $("friends").hidden = !!playing;
   $("friends").textContent = online.user ? "Play with friends" : "Sign in to play with friends";
-  $("pick").hidden = false;
+  $("setHome").setAttribute("aria-pressed", course.id === home);
+  $("setHome").lastChild.textContent = course.id === home ? "Home course" : "Set as home course";
+  $("pick").hidden = none;
 }
 function drawPast() {
   const { user } = online, count = online.waiting().length;
@@ -948,7 +966,7 @@ for (const [open, screen, title, close] of [["openStats", "numbers", "numbersTit
   $(close).onclick = () => { go("profile"); $(open).focus(); };
 }
 $("play").onclick = $("resume").onclick = () => {
-  if (!live) localStorage.setItem("started", "yes"); // so Home knows you're playing before your first score
+  if (!live && !none) localStorage.setItem("started", "yes"); // so Home knows you're playing before your first score
   go("course");
   refresh();
 };
@@ -959,6 +977,7 @@ function clearRound() {
   scores = {};
   localStorage.setItem("scores", "{}");
   localStorage.removeItem("started");
+  backHome();
 }
 // Signing in: with Google, or with a code sent to any email. Someone new who used an email then types their name, so friends know who they are.
 const named = () => online.user?.user_metadata.full_name;
@@ -1063,7 +1082,11 @@ $("courseCards").onclick = async e => {
     localStorage.setItem("tees", b.dataset.tees);
     if (live) await tryIt(() => online.setTees(b.dataset.tees));
     refresh();
-  } else if (b && b.parentNode === box && box.dataset.course !== course.id) {
+  } else if (b?.id === "setHome") {
+    localStorage.setItem("course", course.id); // it stays open if it's no longer your home course
+    online.setNote("home", course.id === homeCourse() ? null : course.id);
+    refresh();
+  } else if (b && b.parentNode === box && (none || box.dataset.course !== course.id)) {
     pickCourse(box.dataset.course);
     box.scrollIntoView({ block: "nearest" });
   }
@@ -1158,6 +1181,8 @@ try {
   const invite = new URLSearchParams(location.search).get("join");
   setJoin(invite ?? localStorage.getItem("join")); // remembered while they sign in
   if (invite) history.replaceState(null, "", location.pathname);
+  live = online.live();
+  if (!inRound()) backHome();
   online.start(refresh, myIndex);
   go(!join && (live || Object.keys(scores).length) ? "course" : "home"); // straight back to a round you're playing
   pickNearest();

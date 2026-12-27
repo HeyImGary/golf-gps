@@ -11,7 +11,7 @@ const write = (name, value) => localStorage.setItem(name, JSON.stringify(value))
 //   edits   scores in a shared round waiting to be sent: { "card id:hole": { strokes, at } }
 //   cards   a copy of every card you can see online: yours, and those of people you've played with
 //   clubs   a copy of your clubs online: { "club name": carry in yards }
-//   notes   a copy of what else you've told the app: { "handicap": 14.2, "miss 7 iron": "right", "shots 7 iron": [158, 163] }
+//   notes   a copy of what else you've told the app: { "handicap": 14.2, "home": "outlane", "miss 7 iron": "right", "shots 7 iron": [158, 163] }
 //   clubEdits, noteEdits  changes to those waiting to be sent, null for one taken out
 //   me      your user id, so a shared round still shows when there's no signal to check your login
 export let user = null, ready = false;
