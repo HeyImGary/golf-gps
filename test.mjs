@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { greenYards, middleOf, nearestHole, bearing, halfway, heightAt, playsLike, suggestClub, yards } from "./geo.js";
 const near = (a, b, tol) => assert.ok(Math.abs(a - b) < tol, `${a} is not close to ${b}`);
-import { mostOn, scoreName, total, toParText, courseHandicap, shotsOn, points, handicaps, roundStats, fitDetails } from "./score.js";
+import { mostOn, scoreName, total, toParText, courseHandicap, shotsOn, points, handicaps, roundStats, fitDetails, part, fitNine } from "./score.js";
 import { teeTimes, sky, roundWeather, windNow } from "./weather.js";
 import { COURSES } from "./courses.js";
 const read = f => JSON.parse(readFileSync(new URL(f, import.meta.url)));
@@ -140,6 +140,10 @@ const names = par => Array.from({ length: 9 }, (_, i) => scoreName(i + 1, par)).
 assert.equal(names(3), "Hole in one,Birdie,Par,Bogey,Double,Triple,,,");
 assert.equal(names(5), "Hole in one,Albatross,Eagle,Birdie,Par,Bogey,Double,Triple,");
 
+// Nine holes
+assert.deepEqual(["front", "back", null].map(n => part(card, n).map(h => h.hole).join()), ["1,2,3,4,5,6,7,8,9", "10,11,12,13,14,15,16,17,18", card.map(h => h.hole).join()]);
+assert.deepEqual([["front", [{}]], ["back", [{ 10: 4 }]], ["front", [{ 9: 4 }, { 10: 4 }]], ["back", [{ 9: 4 }]], ["", [{}]], [null, [{}]]].map(a => fitNine(...a)), ["front", "back", null, null, null, null]);
+
 // The weather for a round: light from 8:24am to 3:50pm, rain from 1pm.
 const at = (h, m = 0, d = 25) => new Date(2026, 11, d, h, m).getTime();
 const forecast = { sun: [25, 26].map(d => ({ rise: at(8, 24, d), set: at(15, 50, d) })),
@@ -155,6 +159,8 @@ assert.deepEqual(plan(9).maybe, { rain: 30, hole: 14 });
 assert.deepEqual([plan(10).wet.hole, plan(10).late, plan(10).gust], [14, false, 13]);
 assert.deepEqual([plan(12).late, plan(12).darkHole, plan(12).wet.hole, plan(13).wet.hole], [true, 17, 5, 0]);
 assert.equal(plan(10, at(10, 45)).end, at(14, 45)); // teeing off now, not at 10
+const nines = (h, nine) => roundWeather(forecast, forecast.sun[0], at(h), at(7), nine);
+assert.deepEqual([nines(12, "front").late, nines(12, "front").wet.hole, nines(12, "back").wet.hole, nines(10, "back").wet, nines(11, "back").maybe.hole], [false, 5, 14, undefined, 14]);
 const windy = { got: at(9), hours: [9, 10, 16].map(h => ({ t: at(h), wind: h, from: 270, temp: 5 })) };
 assert.deepEqual([windNow(windy, at(9, 20)).mph, windNow(windy, at(9, 40)).mph, windNow(windy, at(12)), windNow(windy, at(16))], [9, 10, null, null]); // no hour near, then too old
 assert.equal(sky(forecast.hours[14]), "Snow");

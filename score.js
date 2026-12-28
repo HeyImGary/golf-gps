@@ -5,6 +5,10 @@ export function total(card, scores) {
   const strokes = add(h => scores[h.hole]), par = add(h => h.par);
   return { holes: played.length, strokes, toPar: strokes - par };
 }
+// The holes you're playing: "front" or "back" for nine, otherwise all 18.
+export const part = (list, nine) => nine === "front" ? list.slice(0, 9) : nine === "back" ? list.slice(9) : list;
+// Gives back the nine you picked, or null if there's none or someone has a score on the other holes, as that would hide it.
+export const fitNine = (nine, all) => nine && all.every(scores => Object.keys(scores).every(n => n > 9 === (nine === "back"))) ? nine : null;
 export const toParText = n => n === 0 ? "Level" : n > 0 ? "+" + n : "−" + -n;
 
 // Handicaps, following the World Handicap System's Rules of Handicapping (rule numbers below). A guide, not an official one:

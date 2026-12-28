@@ -13,10 +13,10 @@ const isWet = h => h.rain >= 50;
 export const sky = h => isWet(h) ? (h.code >= 71 && h.code <= 77 || h.code === 85 || h.code === 86 ? "Snow" : "Rain") : h.code <= 2 ? "Sunny" : "Cloudy";
 
 // The weather while you're out, if you tee off at start (or now, if that hour has already begun).
-export function roundWeather({ hours }, day, start, now) {
-  const from = Math.max(start, now), end = from + ROUND, out = hours.filter(h => h.t + HOUR > from && h.t < end);
+export function roundWeather({ hours }, day, start, now, nine) {
+  const from = Math.max(start, now), round = nine ? ROUND / 2 : ROUND, end = from + round, out = hours.filter(h => h.t + HOUR > from && h.t < end);
   if (!out.length) return null;
-  const hole = t => Math.min(18, Math.max(1, Math.round((t - from) / ROUND * 18)));
+  const holes = nine ? 9 : 18, hole = t => (nine === "back" ? 9 : 0) + Math.min(holes, Math.max(1, Math.round((t - from) / round * holes)));
   const wet = out.find(isWet), maybe = out.find(h => h.rain >= 25);
   return { out, end, late: end > day.set, darkHole: hole(day.set),
     wet: wet && { sky: sky(wet), t: wet.t, hole: wet.t <= from ? 0 : hole(wet.t) }, // hole 0: from the start
