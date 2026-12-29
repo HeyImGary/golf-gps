@@ -129,7 +129,7 @@ select, input { font: inherit; font-size: 16px; color: inherit; min-height: 44px
 #bagTitle, #numbersTitle { outline: 0; }
 .venue { position: relative; background: #fff; border: 1px solid var(--line); border-radius: 18px; overflow: hidden; margin-top: 14px; }
 .venue.on { border-color: var(--green); box-shadow: 0 0 0 1px var(--green); }
-.page .venue > button { position: relative; display: block; width: 100%; height: 150px; padding: 0; border-radius: 0; color: #fff; opacity: 1; }
+.page .venue > button { position: relative; display: block; width: 100%; height: 150px; padding: 0; border-radius: 0; background: var(--green); color: #fff; opacity: 1; }
 .page .venue.on > button { height: 160px; }
 .page .venue > button:focus-visible { outline-offset: -3px; border-radius: 18px; }
 .venue img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
@@ -159,7 +159,7 @@ select, input { font: inherit; font-size: 16px; color: inherit; min-height: 44px
 #nowTotal b { display: block; font-size: 20px; line-height: 1.25; }
 #now > * + * { margin-top: 12px; }
 /* Before a round the course photo fills the top of the box. */
-.photo #nowTop { position: relative; display: flex; flex-direction: column; justify-content: flex-end; height: 170px; margin: -14px -16px 0; padding: 14px 16px; border-radius: 13px 13px 0 0; overflow: hidden; isolation: isolate; color: #fff; }
+.photo #nowTop { position: relative; display: flex; flex-direction: column; justify-content: flex-end; height: 170px; margin: -14px -16px 0; padding: 14px 16px; border-radius: 13px 13px 0 0; overflow: hidden; isolation: isolate; background: var(--green); color: #fff; }
 .photo #nowTop::before { content: ""; position: absolute; inset: 0; background: linear-gradient(rgb(8 16 10 / 0) 25%, rgb(8 16 10 / .82)); }
 .photo #nowTop > :not(img) { position: relative; }
 #nowPhoto { position: absolute; z-index: -1; inset: 0; width: 100%; height: 100%; object-fit: cover; }
@@ -634,10 +634,10 @@ function drawMap(from, end, d) {
   }
 }
 
-// At West End, holes 17 and 18 are 2 and 3 played again, so once you've scored hole 4 or later, you must be on the second go.
+// Some holes are played twice in a round, like 2 and 3 at West End or all 9 at Bradford Moor. Once you've scored well past one, you must be on the second go.
 const holeHere = () => {
-  const h = nearestHole(me.pt, part(course.holes, nine)), again = Object.keys(live?.mine.scores ?? scores).some(n => n >= 4);
-  return course.id === "west-end" && !nine && again && (h.n === 2 || h.n === 3) ? course.holes[h.n + 14] : h;
+  const h = nearestHole(me.pt, part(course.holes, nine)), again = Object.keys(live?.mine.scores ?? scores).some(n => n > h.n + 1);
+  return again && part(course.holes, nine).find(x => x.n > h.n && String(x.mapped.green) === String(h.mapped.green)) || h;
 };
 const show = h => { found = true; if (h !== hole) target = picked = null; hole = h; frame(); draw(); };
 const step = by => { const list = part(course.holes, nine); show(list.at((list.indexOf(hole) + by) % list.length)); };
@@ -830,8 +830,9 @@ function drawRound() {
   drawTogether(playing);
   $("now").hidden = false;
   $("now").classList.toggle("photo", !playing && !none);
-  $("credits").hidden = !!playing || none;
-  if ($("nowPhoto").getAttribute("src") !== course.photo) $("nowPhoto").src = course.photo;
+  $("credits").hidden = !!playing || none || !course.photo;
+  $("nowPhoto").hidden = !course.photo;
+  if (course.photo && $("nowPhoto").getAttribute("src") !== course.photo) $("nowPhoto").src = course.photo;
   drawWeather();
   $("nowAt").textContent = none ? "Where are you playing?" : course.name;
   $("nowScore").textContent = none ? "Pick a course to get started. You can make it your home course too." : myTees + " tees" + (nine ? ", " + NINE[nine] : "");
@@ -1200,7 +1201,7 @@ try {
     const [{ holes }, cards, heights] = await Promise.all(c.files.map(f => get(f).then(r => r.json())));
     return [id, { id, ...c, holes, cards, heights }];
   })));
-  $("courseCards").innerHTML = Object.values(courses).map(c => `<section class="venue" data-course="${c.id}"><button><img src="${c.photo}" alt=""><span><strong>${c.name}</strong><span data-line></span></span></button></section>`).join("");
+  $("courseCards").innerHTML = Object.values(courses).map(c => `<section class="venue" data-course="${c.id}"><button>${c.photo ? `<img src="${c.photo}" alt="">` : ""}<span><strong>${c.name}</strong><span data-line></span></span></button></section>`).join("");
   const asked = new URLSearchParams(location.search), invite = asked.get("join");
   setJoin(invite ?? localStorage.getItem("join")); // remembered while they sign in
   if (invite) history.replaceState(null, "", location.pathname);

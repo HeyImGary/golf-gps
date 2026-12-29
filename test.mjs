@@ -79,6 +79,25 @@ for (const h of out) {
   for (const p of [...white, ...h.green]) assert.ok(heightAt(p, hills) > 170, `no height on Outlane hole ${h.n}`);
   if (h.n !== 13) near(white.reduce((sum, p, i) => sum + (i ? yards(white[i - 1], p) : 0), 0), outlane.cards.White[h.n - 1].yards, 16); // 13's white tee isn't on the map
 }
+// The courses added after: totals printed with each card (yards out, yards in, par), and every hole on the map, about as long as the card says.
+const added = { "willow-valley": { Blue: [3192, 3665, 72], White: [3060, 3461, 72], Yellow: [2901, 3257, 72], Red: [2518, 2711, 72] },
+  baildon: { Blue: [2915, 3316, 70], White: [2813, 3169, 70], Yellow: [2660, 3035, 70], Red: [2492, 2910, 72] },
+  "bradford-moor": { White: [2908, 2908, 70], Yellow: [2718, 2718, 70], Red: [2473, 2473, 70] } };
+for (const [id, totals] of Object.entries(added)) {
+  const [{ holes }, cards, ground] = COURSES[id].files.map(f => read("./" + f)), sum = (hs, k) => hs.reduce((a, h) => a + h[k], 0);
+  assert.deepEqual(Object.keys(cards), Object.keys(COURSES[id].ratings), id);
+  for (const [tee, c] of Object.entries(cards)) {
+    assert.deepEqual([sum(c.slice(0, 9), "yards"), sum(c.slice(9), "yards"), sum(c, "par")], totals[tee], id + tee);
+    assert.deepEqual(c.map(h => h.si).sort((a, b) => a - b), c.map(h => h.hole), id + tee);
+  }
+  assert.deepEqual(holes.map(h => h.n), cards.White.map(h => h.hole));
+  for (const h of holes) {
+    const d = greenYards(h.line[0], h.green), white = [h.tees?.White ?? h.line[0], ...h.line.slice(1)];
+    assert.ok(d.front < d.middle && d.middle < d.back && d.back - d.front < 70, `${id} hole ${h.n}`);
+    for (const p of [...h.line, ...Object.values(h.tees ?? {}), ...h.green]) assert.ok(heightAt(p, ground) > 50, `no height on ${id} hole ${h.n}`);
+    near(white.reduce((all, p, i) => all + (i ? yards(white[i - 1], p) : 0), 0), cards.White[h.n - 1].yards, 60);
+  }
+}
 // The phone must save every course, or it won't open with no signal.
 const worker = readFileSync(new URL("./sw.js", import.meta.url), "utf8");
 for (const f of ["courses.js", ...Object.values(COURSES).flatMap(c => c.files)]) assert.ok(worker.includes(`"${f}"`), f);

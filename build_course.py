@@ -1,13 +1,16 @@
-"""Download a course from OpenStreetMap: python build_course.py west-end (or outlane). Re-run after the map gets better.
+"""Download a course from OpenStreetMap: python build_course.py west-end (or any id below). Re-run after the map gets better.
 
 If the map server is busy, add a saved Overpass file: python build_course.py west-end saved.json"""
 import json, math, sys, time, urllib.parse, urllib.request
 
-# The course's outline on OpenStreetMap, the file to write and its scorecard
-WAY, FILE, CARD = {"west-end": (108243572, "course.json", "scorecard.json"),
-                   "outlane": (27140530, "outlane-course.json", "outlane-scorecard.json")}[sys.argv[1]]
-QUERY = f"""[out:json][timeout:25];way({WAY});map_to_area->.a;
-way[golf~"^(hole|green|tee)$"](area.a);out tags geom;"""
+# Where the course is on OpenStreetMap (its outline, or a south,west,north,east box), the file to write and its scorecard
+WHERE, FILE, CARD = {"west-end": (108243572, "course.json", "scorecard.json"),
+    "outlane": (27140530, "outlane-course.json", "outlane-scorecard.json"),
+    "willow-valley": (168054747, "willow-valley-course.json", "willow-valley-scorecard.json"),
+    "baildon": ("53.855,-1.80,53.87,-1.765", "baildon-course.json", "baildon-scorecard.json"), # no outline on the map
+    "bradford-moor": (140537827, "bradford-moor-course.json", "bradford-moor-scorecard.json")}[sys.argv[1]]
+QUERY = (f"[out:json][timeout:25];way({WHERE});map_to_area->.a;" if isinstance(WHERE, int) else "[out:json][timeout:25];") + \
+    f"""way[golf~"^(hole|green|tee)$"]({"area.a" if isinstance(WHERE, int) else WHERE});out tags geom;"""
 
 def download():
     if len(sys.argv) > 2:
@@ -42,15 +45,23 @@ for kind, tags, line in ways:
     # Strict 15 yards: holes 15 and 16 end about 30 yards from another hole's green.
     green = min(greens, key=lambda g: yards(line[-1], middle(g)))
     holes[n] = {"n": n, "line": line, "green": green if yards(line[-1], middle(green)) < 15 else None}
-assert set(range(1, 17 if sys.argv[1] == "west-end" else 19)) <= set(holes), f"Some holes are missing: {sorted(holes)}"
-if sys.argv[1] == "outlane":
+assert set(range(1, {"west-end": 17, "bradford-moor": 10}.get(sys.argv[1], 19))) <= set(holes), f"Some holes are missing: {sorted(holes)}"
+def aside(t, line): # how far a tee is to the side of the hole's first stretch, in yards
+    k, (a, b) = math.cos(math.radians(t[0])), line[:2]
+    ux, uy, vx, vy = (b[1] - a[1]) * k, b[0] - a[0], (t[1] - a[1]) * k, t[0] - a[0]
+    return abs(ux * vy - uy * vx) / math.hypot(ux, uy) * 111320 * 1.09361
+if sys.argv[1] == "bradford-moor":
+    # 9 holes played twice. No tees are drawn on the map, so every colour starts from the map's own spot.
+    holes.update({n + 9: {**holes[n], "n": n + 9} for n in range(1, 10)})
+elif sys.argv[1] != "west-end":
     # The map's line starts from one tee. Where another tee drawn near it fits the card much better, start that colour there.
     for tee, card in json.load(open(CARD)).items():
         for n, h in holes.items():
             length = lambda start: sum(yards(a, b) for a, b in zip([start, *h["line"][1:]], h["line"][1:]))
             off = lambda start: abs(length(start) - card[n - 1]["yards"])
-            best = min((t for t in tee_boxes if yards(t, h["line"][0]) < 80), key=off, default=h["line"][0])
-            if off(best) < 10 and off(best) < off(h["line"][0]) - 10:
+            best = min((t for t in tee_boxes if yards(t, h["line"][0]) < (80 if sys.argv[1] == "outlane" else 125)
+                        and (sys.argv[1] == "outlane" or aside(t, h["line"]) < 30)), key=off, default=h["line"][0])
+            if (off(best) < 10 or sys.argv[1] != "outlane") and off(best) < off(h["line"][0]) - 10:
                 h.setdefault("tees", {})[tee] = [round(v, 7) for v in best]
                 print(f"Hole {n} {tee}: {length(best):.0f} yards, card {card[n - 1]['yards']}")
 else:
