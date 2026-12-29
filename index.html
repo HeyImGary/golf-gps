@@ -53,6 +53,9 @@ footer > * { pointer-events: auto; }
 #msg { padding: 5px 12px; font-size: 13px; }
 #msg.warn { background: #fef3c7; color: var(--ink); }
 #reset { padding: 0 14px; font-size: 13px; }
+#look { width: 100%; }
+#lookDone { background: #fff; color: var(--green); border-radius: 14px; padding: 0 22px; }
+#course.looking :is(#bar, #players, #extras, #measure), #course:not(.looking) #lookDone { display: none; }
 #bar { display: flex; align-items: center; justify-content: space-between; width: 100%; max-width: 340px; padding: 2px 6px; }
 #blob, #open { width: 72px; font-size: 11px; font-weight: 500; }
 #score { display: flex; align-items: center; }
@@ -295,6 +298,7 @@ tr.sub td { font-weight: 700; background: var(--tint); }
 <footer>
   <button id="reset" hidden>Reset tee and green</button>
   <p id="msg">Looking for GPS…</p>
+  <button id="lookDone"></button>
   <div id="players" role="group" aria-label="Whose score" hidden></div>
   <button id="extras" hidden></button>
   <div id="bar">
@@ -386,6 +390,7 @@ tr.sub td { font-weight: 700; background: var(--tint); }
       <div id="roundFacts"></div>
     </details>
     <button id="play" class="go"></button>
+    <button id="look">Look at the holes</button>
     <button id="friends"></button>
   </div>
 </main>
@@ -445,13 +450,23 @@ tr.sub td { font-weight: 700; background: var(--tint); }
 </nav>
 <script>
 // If the saved files don't fit together the app can't start, so get a fresh set and try once more.
-addEventListener("error", async e => {
-  if (!/SyntaxError/.test(e.message + e.error) || sessionStorage.getItem("mended")) return;
+async function mend() {
+  if (sessionStorage.getItem("mended")) return;
+  const worker = navigator.serviceWorker?.controller;
+  try {
+    if (worker) await new Promise((done, failed) => { // it has to fetch them itself, or it would only hand back its old copies
+      const { port1, port2 } = new MessageChannel();
+      port1.onmessage = e => e.data ? done() : failed();
+      setTimeout(failed, 20e3);
+      worker.postMessage("update", [port2]);
+    });
+    else await Promise.all(performance.getEntriesByType("resource").map(r => r.name).filter(url => url.startsWith(new URL(".", location.href)))
+      .map(async url => { if (!(await fetch(url, { cache: "no-cache" })).ok) throw Error(url); }));
+  } catch { return; } // no signal: it can try again next time
   sessionStorage.setItem("mended", "yes");
-  const saved = await caches.open("golf");
-  await saved.addAll((await saved.keys()).map(r => new Request(r.url, { cache: "no-cache" })));
   location.reload();
-});
+}
+addEventListener("error", e => { if (/SyntaxError/.test(e.message + e.error)) mend(); });
 </script>
 <script type="module" src="log.js"></script>
 <script src="supabase.js"></script>
@@ -511,8 +526,10 @@ const myIndex = () => online.notes().handicap ?? handicaps(online.pastRounds(), 
 // Where you were when you tapped Measure. Forgotten after two hours.
 const mark = () => { const m = saved("mark", null); return m && Date.now() - m.at < 7200e3 ? m : null; };
 
+// The id of a course you're only looking round, without playing it. before is where you were in your round.
+let looking = null, before = null;
 const isAt = (pt, c) => yardsToLine(pt, nearestHole(pt, c.holes).line) < 400;
-const atCourse = () => me && isAt(me.pt, course);
+const atCourse = () => !looking && me && isAt(me.pt, course);
 
 // The course that's ready when you open the app, kept with your account. Another one you pick lasts until your round ends or you open the app again.
 const homeCourse = () => courses[online.notes().home]?.id;
@@ -527,7 +544,7 @@ const inRound = () => live || Object.keys(scores).length || localStorage.getItem
 let asking = null;
 async function getWeather() {
   const at = course, tab = document.querySelector("nav [aria-current]")?.dataset.tab;
-  const onShow = !document.hidden && !none && (tab === "course" || tab === "courses" && !inRound());
+  const onShow = !document.hidden && !none && (looking || tab === "course" || tab === "courses" && !inRound());
   if (!onShow || asking === at || weather && Date.now() - weather.got < 2 * 3600e3) return;
   asking = at;
   try {
@@ -612,10 +629,10 @@ function draw() {
   $("length").textContent = `${Math.round(yards(tee, end))} yds`;
   $("reset").hidden = !moves[n];
   for (const k of ["front", "middle", "back"]) $(k).textContent = Math.round(d[k]);
-  $("msg").textContent = !me ? gpsMsg
+  $("msg").textContent = looking ? `Looking round ${course.name}. Yards are from the tee.` : !me ? gpsMsg
     : d.onGreen ? "You're on the green." : `GPS is within ${Math.round(me.acc)} yards.`;
-  $("msg").className = !me || me.acc > 15 ? "warn" : "";
-  $("msg").hidden = me && (!here || !d.onGreen && me.acc <= 15); // nothing to say when it's working well, or you're not on the course
+  $("msg").className = !looking && (!me || me.acc > 15) ? "warn" : "";
+  $("msg").hidden = !looking && me && (!here || !d.onGreen && me.acc <= 15); // nothing to say when it's working well, or you're not on the course
 
   $("extras").hidden = !shots || p.finished || (live && p !== live.mine); // yours only, once the hole has a score
   drawDetails(n, course.cards[p.tees][n - 1].par, shots);
@@ -753,8 +770,26 @@ $("keepShot").onclick = () => {
 };
 $("players").onclick = e => { const b = e.target.closest("button"); if (b) { picked = b.dataset.card; draw(); } };
 // Swaps between the tabs. GPS and the aerial photo only start once you open Play.
-let courseOpened = false;
-function go(tab) {
+let courseOpened = false, gpsOn = false;
+// look is the id of a course to look round. Going anywhere else ends that and puts your round back as it was.
+function go(tab, look = null) {
+  if (look && !looking) {
+    if (!live && !none && inRound()) localStorage.setItem("course", course.id);
+    before = { n: hole.n, found, picked, course: course.id };
+  }
+  if (look !== looking) {
+    looking = look;
+    course = null; // so refresh sets it up from the start
+    refresh();
+    if (!look && before.course === course.id && inRound()) {
+      hole = course.holes[before.n - 1];
+      ({ found, picked } = before);
+      frame();
+      draw();
+    }
+    $("course").classList.toggle("looking", !!look);
+    $("lookDone").textContent = inRound() ? "Back to my round" : "Back to courses";
+  }
   if (tab === "course" && none) tab = "courses";
   $("home").hidden = tab !== "home";
   $("courses").hidden = tab !== "courses";
@@ -764,8 +799,9 @@ function go(tab) {
   $("find").value = ""; // the whole list again next time
   findCourse();
   if (tab === "courses" && me) sortCourses(me.pt);
-  for (const b of document.querySelectorAll("nav button")) b.toggleAttribute("aria-current", b.dataset.tab === tab);
+  for (const b of document.querySelectorAll("nav button")) b.toggleAttribute("aria-current", b.dataset.tab === (look ? "courses" : tab));
   if (tab === "course" && !courseOpened) { courseOpened = true; openCourse(); }
+  if (tab === "course" && !look && !gpsOn) { gpsOn = true; startGps(); } // looking round doesn't need to know where you are
   getWeather();
   drawWeather();
 }
@@ -791,21 +827,21 @@ function refresh() {
   const was = live;
   live = online.live();
   if (live) live.mine.handicap = myIndex();
-  const before = course, asked = none;
+  const shown = course, asked = none;
   if (live) localStorage.setItem("course", live.mine.course);
   else if (was) backHome();
-  else if (course && !none && inRound()) localStorage.setItem("course", course.id); // a new home course can't move the round you're playing
-  const id = localStorage.getItem("course") ?? homeCourse() ?? (inRound() ? "west-end" : null);
+  else if (course && !none && !looking && inRound()) localStorage.setItem("course", course.id); // a new home course can't move the round you're playing
+  const id = looking ?? localStorage.getItem("course") ?? homeCourse() ?? (inRound() ? "west-end" : null);
   none = !id;
   useCourse(id ?? "west-end");
   if (asked && !none) getWeather();
   myTees = teesAt(course.id);
   card = course.cards[myTees];
   course.holes.forEach(place); // some tees start from a different spot
-  nine = fitNine(localStorage.getItem("nine"), roundScores());
+  nine = looking ? null : fitNine(localStorage.getItem("nine"), roundScores());
   const mine = part(course.holes, nine), moved = !mine.includes(hole);
   if (moved) { hole = atCourse() ? holeHere() : mine[0]; target = picked = null; found = false; }
-  if (moved || course !== before || !was !== !live) frame(); // the row of names needs room
+  if (moved || course !== shown || !was !== !live) frame(); // the row of names needs room
   draw();
   drawRound();
   drawPast();
@@ -954,7 +990,7 @@ $("tee").onclick = e => { const b = e.target.closest("button"); if (b) { teeOff 
 function drawCourses(index, locked, playing) {
   $("finder").hidden = !!locked;
   $("locked").hidden = !locked && !none;
-  $("locked").textContent = none ? "Pick a course to play." : "Finish or cancel your round to change course.";
+  $("locked").textContent = none ? "Pick a course to play." : "Finish or cancel your round to change course. Tap another one to look at its holes.";
   const home = homeCourse();
   for (const c of Object.values(courses)) {
     const box = document.querySelector(`[data-course="${c.id}"]`), on = c === course && !none, tees = teesAt(c.id);
@@ -963,7 +999,8 @@ function drawCourses(index, locked, playing) {
     const own = shots === null ? "" : `, ${shots < 0 ? "−" : ""}${Math.abs(shots)} ${Math.abs(shots) === 1 ? "shot" : "shots"}`;
     box.classList.toggle("on", on);
     const top = box.querySelector("button");
-    top.disabled = !!locked;
+    top.disabled = !!locked && on;
+    top.dataset.lock = locked ? "yes" : "";
     top.setAttribute("aria-expanded", on);
     box.querySelector("[data-line]").textContent = on ? `${yds} yards, par ${sum(h => h.par)}${own}` : `${c.id === home ? "Home course. " : ""}${tees} tees, ${yds} yards${own}`;
     if (!on) continue;
@@ -1148,6 +1185,7 @@ $("play").onclick = $("resume").onclick = () => {
   refresh();
 };
 $("change").onclick = () => go("courses");
+$("lookDone").onclick = () => go(inRound() ? "course" : "courses");
 $("friends").onclick = async () => { if (!online.user) signIn(); else if (await shareRound(online.startGame)) go("home"); }; // Home has the code
 // Clears the round you're playing on your own.
 function clearRound() {
@@ -1275,6 +1313,8 @@ $("courseCards").onclick = async e => {
     localStorage.setItem("course", course.id); // it stays open if it's no longer your home course
     online.setNote("home", course.id === homeCourse() ? null : course.id);
     refresh();
+  } else if (b?.id === "look" || b?.dataset.lock) {
+    go("course", box.dataset.course);
   } else if (b && b.parentNode === box && (none || box.dataset.course !== course.id)) {
     pickCourse(box.dataset.course);
     box.scrollIntoView({ block: "nearest" });
@@ -1374,6 +1414,8 @@ function openCourse() {
     + (key ? "&key=" + encodeURIComponent(key) : "");
   script.onerror = () => log("map", "Google's map didn't load");
   document.head.append(script);
+}
+function startGps() {
   navigator.geolocation.watchPosition(p => {
     me = { pt: [p.coords.latitude, p.coords.longitude], acc: p.coords.accuracy * 1.09361 };
     // Pick the hole once only, so it doesn't jump when you hit into the next fairway.
@@ -1409,6 +1451,7 @@ try {
   addEventListener("resize", frame);
 } catch (e) {
   log("start", e);
+  mend();
   $("hello").textContent = "Couldn't load";
   $("now").hidden = false;
   $("now").textContent = "Check your signal and open the page again.";

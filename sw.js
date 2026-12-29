@@ -6,6 +6,7 @@ const FILES = ["./", "log.js", "geo.js", "score.js", "online.js", "courses.js", 
 // All or nothing: a mix of old and new files doesn't run.
 const update = () => caches.open("golf").then(c => c.addAll(FILES.map(f => new Request(f, { cache: "no-cache" }))));
 self.addEventListener("install", e => { self.skipWaiting(); e.waitUntil(update()); });
+self.addEventListener("message", e => e.waitUntil(update().then(() => e.ports[0].postMessage(true), () => e.ports[0].postMessage(false)))); // the app asks when its files don't fit together
 self.addEventListener("fetch", e => {
   if (e.request.method !== "GET" || !e.request.url.startsWith(self.registration.scope)) return;
   if (e.request.mode === "navigate") e.waitUntil(update().catch(() => {})); // no signal: keep the saved copy
