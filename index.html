@@ -397,8 +397,10 @@ addEventListener("error", async e => {
   location.reload();
 });
 </script>
+<script type="module" src="log.js"></script>
 <script src="supabase.js"></script>
 <script type="module">
+import { log } from "./log.js";
 import * as online from "./online.js";
 import { COURSES } from "./courses.js";
 import { part, fitNine, shotsOn, mostOn, scoreName, total, toParText, courseHandicap, points, handicaps, roundStats, fitDetails } from "./score.js";
@@ -613,7 +615,7 @@ $("details").onclick = e => {
   }
 };
 // Google's map can break, like when its daily limit is used up. Scores and yards must carry on without it.
-function onMap(job) { try { job(); } catch (e) { console.warn("Map not drawn:", e); } }
+function onMap(job) { try { job(); } catch (e) { console.warn("Map not drawn:", e); log("map", e); } }
 function drawMap(from, end, d) {
   const { line } = hole, tee = line[0];
   const put = (mark, p) => { mark.position = p && ll(p); mark.map = p ? map : null; };
@@ -1038,12 +1040,14 @@ async function loginStep(form, job, wrong) {
   $("loginMsg").textContent = "";
   const { error } = await job().catch(error => ({ error }));
   b.disabled = false;
+  if (error) log("sign-in", error);
   if (error) $("loginMsg").textContent = error.status === 429 ? "Too many tries. Wait a minute, then try again."
     : error.status >= 400 && error.status < 500 ? wrong : "That didn't work. Check your signal and try again.";
   return !error;
 }
 $("google").onclick = async () => {
   const { error } = await online.signIn();
+  if (error) log("sign-in", error);
   if (error) $("loginMsg").textContent = "Couldn't sign in. Check your signal and try again.";
 };
 $("emailForm").onsubmit = async e => {
@@ -1073,7 +1077,7 @@ $("sign").onclick = async () => {
 };
 // Runs something that needs signal. The database's own messages start with P0001 and are fit to show.
 async function tryIt(job) {
-  try { await job(); return true; } catch (e) { alert(e.code === "P0001" ? e.message + "." : "That didn't work. Check your signal and try again."); return false; }
+  try { await job(); return true; } catch (e) { if (e.code !== "P0001") log("action", e); alert(e.code === "P0001" ? e.message + "." : "That didn't work. Check your signal and try again."); return false; }
 }
 // Scores already typed can come into the shared round, or be saved as a round of their own.
 async function shareRound(begin) {
@@ -1108,7 +1112,7 @@ $("together").onclick = $("invite").onclick = async e => {
 $("past").onclick = async e => {
   const round = online.pastRounds().find(r => r.id === e.target.dataset.remove);
   if (!round || !confirm("Delete this round for good?")) return;
-  try { await online.remove(round); } catch { alert("Couldn't delete it. Check your signal and try again."); }
+  try { await online.remove(round); } catch (e) { log("action", e); alert("Couldn't delete it. Check your signal and try again."); }
   drawPast();
 };
 function pickCourse(id) {
@@ -1214,6 +1218,7 @@ function openCourse() {
   const script = document.createElement("script");
   script.src = "https://maps.googleapis.com/maps/api/js?v=weekly&loading=async&libraries=marker&callback=startMap"
     + (key ? "&key=" + encodeURIComponent(key) : "");
+  script.onerror = () => log("map", "Google's map didn't load");
   document.head.append(script);
   navigator.geolocation.watchPosition(p => {
     me = { pt: [p.coords.latitude, p.coords.longitude], acc: p.coords.accuracy * 1.09361 };
@@ -1246,6 +1251,7 @@ try {
   addEventListener("visibilitychange", checkWeather);
   addEventListener("resize", frame);
 } catch (e) {
+  log("start", e);
   $("hello").textContent = "Couldn't load";
   $("now").hidden = false;
   $("now").textContent = "Check your signal and open the page again.";

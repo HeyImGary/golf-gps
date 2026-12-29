@@ -1,8 +1,7 @@
 // Login, saved rounds and rounds played together. The app works without this: scores wait on the phone until they can be sent.
 // supabase.js is the official @supabase/supabase-js 2.121.0, kept here so the app still opens with no signal.
-// This key is meant to be public. The database rules (supabase/migrations) decide who can see what.
-const client = window.supabase?.createClient("https://czmlzkigzgcrdfbsujln.supabase.co",
-  "sb_publishable_lFFOT5zpctfwzyWhUp5mCA_PgFAwdP4", { auth: { flowType: "pkce" } });
+import { SERVER, KEY, log } from "./log.js";
+const client = window.supabase?.createClient(SERVER, KEY, { auth: { flowType: "pkce" } });
 
 const read = (name, empty) => JSON.parse(localStorage.getItem(name)) ?? empty;
 const write = (name, value) => localStorage.setItem(name, JSON.stringify(value));
@@ -115,7 +114,7 @@ function watch(game) {
 let queue = Promise.resolve(), next = null;
 // One at a time, and calls that arrive while one is waiting share it. Gives true if everything is up to date.
 export const sync = () => next ??= queue = queue.then(() => { next = null; return send(); })
-  .then(() => true, e => { console.warn("Not up to date yet:", e.message); return false; })
+  .then(() => true, e => { console.warn("Not up to date yet:", e.message); log("sync", e); return false; })
   .then(ok => { changed(); return ok; });
 
 export const keep = round => write("rounds", [{ id: crypto.randomUUID(), ...round }, ...waiting()]);

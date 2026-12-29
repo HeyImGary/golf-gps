@@ -202,6 +202,10 @@ globalThis.localStorage = { getItem: k => store[k] ?? null, setItem: (k, v) => {
 globalThis.window = { supabase: { createClient: () => ({ from: table, channel: () => channel, removeChannel() {},
   auth: { getSession: async () => ({ data: { session: signedIn && { user: { id: signedIn } } } }), signOut: async () => {} },
   rpc: async name => { if (name === "start_game") db = [row("mine", "g1", "u1", false), row("bob", "g1", "u2", false), ...db]; return { data: null }; } }) } };
+const heard = {}, posts = [];
+Object.assign(globalThis, { addEventListener: (name, job) => { heard[name] = job; }, location: { hostname: "localhost" }, document: { lastModified: "12/29/2026 10:00:00" } });
+let answer = 0; // 0 is no signal
+globalThis.fetch = async (url, { body }) => { if (!answer) throw Error("no signal"); posts.push(...JSON.parse(body)); return { ok: answer < 300, status: answer }; };
 const online = await import("./online.js"), said = () => asked.splice(0).join(), warn = console.warn;
 console.warn = () => {};
 fail = true; await online.sync(); fail = false; said();
@@ -218,6 +222,19 @@ await online.sync(); assert.deepEqual([said(), online.waiting().length], ["all",
 const now = Date.now; Date.now = () => now() + 301e3; await online.sync(); assert.equal(said(), "all"); Date.now = now;
 await online.signOut(); await online.sync(); assert.equal(said(), "all"); // signed back in
 console.warn = warn;
+
+// Problems wait on the phone with no signal, then go once each, marked dev or prod, with nothing private in them.
+const { log, sendLogs } = await import("./log.js"), logs = () => JSON.parse(store.logs);
+assert.deepEqual(logs().map(l => [l.env, l.kind, l.message]).map(l => l.join()), [`dev,sync,${logs()[0].message}`]); // the failed sync above
+assert.match(logs()[0].message, /^Error \| no signal/);
+const crash = Object.assign(Error('"bob@example.com" at https://x.uk/a?code=secret'), { stack: "at f (https://heyimgary.github.io/golf-gps/?code=a/b:512:9)\nat https://heyimgary.github.io/golf-gps/online.js:80:3" });
+location.hostname = "heyimgary.github.io";
+heard.error({ error: crash }); heard.error({ error: crash });
+assert.deepEqual([logs().length, logs()[1].env, logs()[1].message], [2, "prod", 'Error | "[email]" at https://x.uk/a | index.html:512:9 < online.js:80:3']);
+answer = 503; await sendLogs(); assert.equal(logs().length, 2); posts.length = 0;
+answer = 201; await sendLogs(); assert.deepEqual([logs().length, posts.length], [0, 2]);
+log("action", { message: "m".repeat(900), code: "42501" }); await sendLogs(); assert.equal(posts[2].message.length, 500);
+log("start", undefined); assert.equal(store.phone, posts[0].phone);
 
 // The icons on the photo are nothing without their styles.
 const page = readFileSync(new URL("./index.html", import.meta.url), "utf8"), css = page.slice(0, page.indexOf("</style>"));
