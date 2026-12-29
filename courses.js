@@ -5,7 +5,7 @@ export const COURSES = {
     ratings: { Blue: [69.6, 124], White: [69.1, 122], Yellow: [68.1, 120], Red: [71.6, 126] } }, // from the club's 2026 card
   outlane: { name: "Outlane", photo: "outlane.jpg", files: ["outlane-course.json", "outlane-scorecard.json", "outlane-heights.json"],
     ratings: { White: [69.2, 124], Yellow: [67.1, 119], Red: [71.3, 130] } }, // from 18Birdies: the club's card has none
-  "willow-valley": { name: "Willow Valley", photo: "willow-valley.jpg", files: ["willow-valley-course.json", "willow-valley-scorecard.json", "willow-valley-heights.json"],
+  "willow-valley": { name: "Willow Valley Championship Course", photo: "willow-valley.jpg", files: ["willow-valley-course.json", "willow-valley-scorecard.json", "willow-valley-heights.json"],
     ratings: { Blue: [74.2, 137], White: [72.7, 135], Yellow: [70.9, 131], Red: [71.6, 129] } }, // from the club's website
   baildon: { name: "Baildon", photo: "baildon.jpg", files: ["baildon-course.json", "baildon-scorecard.json", "baildon-heights.json"],
     ratings: { Blue: [73.3, 126], White: [69.7, 111], Yellow: [67, 105], Red: [70.5, 116] } }, // from 18Birdies, not checked against the club's card
