@@ -48,6 +48,9 @@ const bag = (saved, edits) => Object.fromEntries(Object.entries({ ...saved, ...e
 export const clubs = () => Object.entries(bag(read("clubs", {}), read("clubEdits", {}))).sort((a, b) => b[1] - a[1]);
 export const notes = () => bag(read("notes", {}), read("noteEdits", {}));
 
+// Past rounds hardly change, so the full list is only asked for when you open the app, start or join a round, or every 5 minutes outside one.
+// While you play, only the round you're in is.
+let listed = { at: 0 }; // when we last asked for the full list, and for whom
 const check = ({ data, error }) => { if (error) throw error; return data; };
 async function send() {
   if (!client) return;
@@ -80,14 +83,20 @@ async function send() {
     write(kind, saved[kind]);
     write(name, Object.fromEntries(Object.entries(read(name, {})).filter(([k, v]) => JSON.stringify(edits[kind][k]) !== JSON.stringify(v)))); // keep any made meanwhile
   }
-  // shortcut: the server gives 1,000 cards at most, load in pages if anyone ever gets near that
-  const rows = check(await client.from("rounds").select("id, user_id, name, played_at, course, tees, scores, entered, finished, game_id, handicap, stats, games(code)")
-    .order("played_at", { ascending: false }));
-  if (user?.id !== me) return;
-  write("me", me);
-  write("cards", rows.map(({ played_at, games, ...r }) => ({ ...r, date: Date.parse(played_at), code: games?.code })));
-  const online = new Set(rows.map(r => r.id)); // only let go of a round once we've seen it come back
-  write("rounds", waiting().filter(r => !online.has(r.id)));
+  const game = live()?.mine.game_id, before = listed;
+  const all = rounds.length || listed.me !== me || !game && Date.now() - listed.at > 300e3;
+  if (all || game) {
+    if (all) listed = { me, at: Date.now() }; // before asking, so a round started meanwhile still gets a fresh list
+    const query = client.from("rounds").select("id, user_id, name, played_at, course, tees, scores, entered, finished, game_id, handicap, stats, games(code)");
+    // shortcut: the server gives 1,000 cards at most, load in pages if anyone ever gets near that
+    const { data: rows, error } = await (all ? query.order("played_at", { ascending: false }) : query.eq("game_id", game));
+    if (error) { if (all) listed = before; throw error; }
+    if (user?.id !== me) return;
+    write("me", me);
+    write("cards", [...rows.map(({ played_at, games, ...r }) => ({ ...r, date: Date.parse(played_at), code: games?.code })), ...(all ? [] : read("cards", []).filter(c => c.game_id !== game))]);
+    const online = new Set(rows.map(r => r.id)); // only let go of a round once we've seen it come back
+    write("rounds", waiting().filter(r => !online.has(r.id)));
+  }
   watch(live()?.mine.game_id);
   const card = live()?.mine, now = handicap(); // friends' phones need it to work out your points
   if (!card || (card.handicap ?? null) === now) return;
@@ -123,8 +132,8 @@ export function setNote(name, value) {
   sync();
 }
 // These need signal, and throw if it doesn't work.
-export async function startGame(tees, scores, course) { check(await client.rpc("start_game", { tees, scores, course })); await sync(); }
-export async function joinGame(code, tees, scores, course) { check(await client.rpc("join_game", { code, tees, scores, course })); await sync(); }
+export async function startGame(tees, scores, course) { check(await client.rpc("start_game", { tees, scores, course })); listed = { at: 0 }; await sync(); }
+export async function joinGame(code, tees, scores, course) { check(await client.rpc("join_game", { code, tees, scores, course })); listed = { at: 0 }; await sync(); }
 export async function setTees(tees) { check(await client.from("rounds").update({ tees }).eq("id", live().mine.id)); await sync(); }
 export async function finishGame(stats) {
   if (!await sync() || Object.keys(read("edits", {})).length) throw Error("Scores not sent yet");
@@ -146,6 +155,7 @@ export const setName = name => client.auth.updateUser({ data: { full_name: name 
 export async function signOut() {
   await client.auth.signOut({ scope: "local" });
   watch();
+  listed = { at: 0 };
   for (const name of ["cards", "edits", "clubs", "clubEdits", "notes", "noteEdits", "me"]) localStorage.removeItem(name);
   changed();
 }

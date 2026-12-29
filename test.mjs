@@ -186,6 +186,39 @@ assert.equal(sky(forecast.hours[14]), "Snow");
 const june = { sun: [{ rise: at(4, 40), set: at(21, 40) }], hours: forecast.hours };
 assert.deepEqual([teeTimes(june, at(3)).hours.length, new Date(teeTimes(june, at(3)).hours[0].t).getHours()], [16, 6]);
 
+// Saving online, against a pretend server. The full list of rounds is big, so it's only asked for when it has to be.
+const store = {}, asked = [];
+const row = (id, game_id, user_id, finished) => ({ id, game_id, user_id, finished, name: id, played_at: "2026-12-25", course: "outlane", tees: "White", scores: {}, entered: {}, handicap: null, stats: {}, games: { code: "ABC123" } });
+let db = [row("old", "g0", "u1", true), row("oldBob", "g0", "u2", true)], fail = false, signedIn = "u1";
+const table = name => {
+  let list = () => db, kind = "all";
+  const q = { select: () => q, order: () => q, upsert: () => (kind = "", q), update: () => (kind = "", q), maybeSingle: () => (kind = "", list = () => null, q),
+    eq: (k, v) => { if (kind) { kind = "game"; list = () => db.filter(r => r[k] === v); } return q; },
+    then: (ok, no) => { if (name === "rounds" && kind) asked.push(kind); return Promise.resolve(fail ? { error: Error("no signal") } : { data: structuredClone(list()) }).then(ok, no); } };
+  return q;
+};
+const channel = { on: () => channel, subscribe: () => channel };
+globalThis.localStorage = { getItem: k => store[k] ?? null, setItem: (k, v) => { store[k] = v; }, removeItem: k => { delete store[k]; } };
+globalThis.window = { supabase: { createClient: () => ({ from: table, channel: () => channel, removeChannel() {},
+  auth: { getSession: async () => ({ data: { session: signedIn && { user: { id: signedIn } } } }), signOut: async () => {} },
+  rpc: async name => { if (name === "start_game") db = [row("mine", "g1", "u1", false), row("bob", "g1", "u2", false), ...db]; return { data: null }; } }) } };
+const online = await import("./online.js"), said = () => asked.splice(0).join(), warn = console.warn;
+console.warn = () => {};
+fail = true; await online.sync(); fail = false; said();
+await online.sync(); assert.equal(said(), "all"); // the first try had no signal, so it asks again
+await online.sync(); assert.equal(said(), ""); // tapping about outside a round
+await online.startGame("White", {}, "outlane"); assert.equal(said(), "all");
+db.find(r => r.id === "bob").scores = { 1: 5 };
+await online.sync(); assert.equal(said(), "game");
+assert.deepEqual([online.live().cards.map(c => c.id + (c.scores[1] ?? "")), online.pastRounds().map(r => r.id + r.others.length)], [["mine", "bob5"], ["old1"]]); // Bob's score came, and past rounds stayed
+db = db.filter(r => r.id !== "bob"); await online.sync(); assert.equal(online.live().cards.length, 1); // Bob left
+db.find(r => r.id === "mine").finished = true; await online.sync(); assert.deepEqual([online.live(), online.pastRounds().length], [null, 2]); said();
+online.keep({ date: 1, course: "outlane", tees: "White", scores: { 1: 4 } }); const [own] = online.waiting(); db.push({ ...row(own.id, null, "u1", true) });
+await online.sync(); assert.deepEqual([said(), online.waiting().length], ["all", 0]); // a round sent from this phone has to be seen online
+const now = Date.now; Date.now = () => now() + 301e3; await online.sync(); assert.equal(said(), "all"); Date.now = now;
+await online.signOut(); await online.sync(); assert.equal(said(), "all"); // signed back in
+console.warn = warn;
+
 // The icons on the photo are nothing without their styles.
 const page = readFileSync(new URL("./index.html", import.meta.url), "utf8"), css = page.slice(0, page.indexOf("</style>"));
 for (const name of ["dot", "me", "tee", "flag", "target", "dist"]) assert.match(css, new RegExp(`\\.${name}\\b[^{]*{`), name);
