@@ -101,6 +101,18 @@ for (const [id, totals] of Object.entries(added)) {
 // The phone must save every course, or it won't open with no signal.
 const worker = readFileSync(new URL("./sw.js", import.meta.url), "utf8");
 for (const f of ["courses.js", ...Object.values(COURSES).flatMap(c => c.files)]) assert.ok(worker.includes(`"${f}"`), f);
+// It only saves a new set if every file is from the same release.
+const update = async (hostname, dateOf, ok = true) => {
+  const stores = { golf: 1, "another-app": 1 };
+  const run = new Function("self", "caches", "fetch", worker + "; return update;")({ location: { hostname }, addEventListener() {} },
+    { keys: async () => Object.keys(stores), open: async k => { stores[k] = 0; return { put: async () => { stores[k]++; } }; }, delete: async k => delete stores[k] },
+    async f => ({ ok, headers: { get: () => dateOf(f) } }));
+  await run().catch(() => {});
+  assert.equal(Object.keys(stores).length + stores["another-app"], 3); // always one whole set, and other apps on the same site are left alone
+  return !stores.golf;
+};
+const may = "Fri, 01 May 2026 10:00:00 GMT", later = "Fri, 01 May 2026 10:09:00 GMT", mixed = f => f === "online.js" ? may : later;
+assert.deepEqual([await update("x.github.io", () => may), await update("x.github.io", mixed), await update("127.0.0.1", mixed), await update("x.github.io", () => may, false)], [true, false, true, false]);
 
 // Handicap. White: rating 69.1, slope 122, par 69. over(n) is a full round n over par, one extra shot a hole.
 const all = { "west-end": { ...COURSES["west-end"], cards }, outlane };
@@ -212,7 +224,9 @@ const heard = {}, posts = [];
 Object.assign(globalThis, { addEventListener: (name, job) => { heard[name] = job; }, location: { hostname: "localhost" }, document: { lastModified: "12/29/2026 10:00:00" } });
 let answer = 0; // 0 is no signal
 globalThis.fetch = async (url, { body }) => { if (!answer) throw Error("no signal"); posts.push(...JSON.parse(body)); return { ok: answer < 300, status: answer }; };
-const online = await import("./online.js"), said = () => asked.splice(0).join(), warn = console.warn;
+const online = await import("./online.js");
+for (const [, name] of readFileSync(new URL("./index.html", import.meta.url), "utf8").matchAll(/\bonline\.(?!js\b)(\w+)/g)) assert.ok(name in online, "online." + name); // or the app would think it's a mix
+const said = () => asked.splice(0).join(), warn = console.warn;
 console.warn = () => {};
 fail = true; await online.sync(); fail = false; said();
 await online.sync(); assert.equal(said(), "all"); // the first try had no signal, so it asks again

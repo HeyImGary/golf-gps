@@ -29,12 +29,13 @@ svg { display: block; width: 22px; height: 22px; margin: 0 auto 1px; fill: curre
 /* Course */
 #map { position: absolute; inset: 0; width: 100%; height: 100%; }
 header, #yards, footer { position: absolute; }
-header, #yards, #msg, #reset, #bar, #players button, #measure, #extras { background: var(--glass); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); border-radius: 14px; }
+#yards, #msg, #reset, #bar, #players button, #measure, #extras { background: var(--glass); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); border-radius: 14px; }
 header { top: max(8px, env(safe-area-inset-top)); left: 10px; right: 10px; max-width: 340px; margin: auto;
   display: flex; align-items: center; justify-content: space-between; text-align: center; }
+header { text-shadow: 0 0 4px #000, 0 0 4px #000, 0 0 2px #000; } /* no box behind it, so the photo reaches the top */
 header h1 { font-size: 17px; line-height: 1.2; }
-header p { font-size: 13px; opacity: .85; }
-header button { font-size: 24px; font-weight: 400; min-height: 48px; }
+header p { font-size: 13px; }
+header button { font-size: 24px; font-weight: 400; min-width: 48px; min-height: 48px; border-radius: 50%; background: var(--glass); text-shadow: none; }
 #yards { left: 10px; top: 50%; transform: translateY(-50%); width: 68px; padding: 8px 0; text-align: center; font-size: 11px; line-height: 1.2; }
 @media (max-height: 640px) { #yards { top: 68px; transform: none; } } /* clear of the names on a small phone */
 #yards b { display: block; font-size: 18px; font-weight: 600; }
@@ -1583,6 +1584,8 @@ try {
   live = online.live();
   if (invite && !live) localStorage.setItem("nine", asked.get("nine") ?? "");
   if (!inRound()) backHome();
+  // A mix of two releases can start, then fail when you tap something. So check online.js has everything this page uses.
+  if ([...document.scripts].some(s => [...s.text.matchAll(/\bonline\.(?!js\b)(\w+)/g)].some(([, name]) => !(name in online)))) mend();
   online.start(refresh, myIndex);
   go(!join && (live || Object.keys(scores).length) ? "course" : "home"); // straight back to a round you're playing
   if (fromFriend) { go("profile"); $("openMates").click(); }
