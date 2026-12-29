@@ -195,7 +195,7 @@ assert.deepEqual([teeTimes(june, at(3)).hours.length, new Date(teeTimes(june, at
 // Saving online, against a pretend server. The full list of rounds is big, so it's only asked for when it has to be.
 const store = {}, asked = [];
 const row = (id, game_id, user_id, finished) => ({ id, game_id, user_id, finished, name: id, played_at: "2026-12-25", course: "outlane", tees: "White", scores: {}, entered: {}, handicap: null, stats: {}, games: { code: "ABC123" } });
-let db = [row("old", "g0", "u1", true), row("oldBob", "g0", "u2", true)], fail = false, signedIn = "u1";
+let db = [row("old", "g0", "u1", true), row("oldBob", "g0", "u2", true)], fail = false, signedIn = "u1", invited;
 const table = name => {
   let list = () => db, kind = "all";
   const q = { select: () => q, order: () => q, upsert: () => (kind = "", q), update: () => (kind = "", q), maybeSingle: () => (kind = "", list = () => null, q),
@@ -207,7 +207,7 @@ const channel = { on: () => channel, subscribe: () => channel };
 globalThis.localStorage = { getItem: k => store[k] ?? null, setItem: (k, v) => { store[k] = v; }, removeItem: k => { delete store[k]; } };
 globalThis.window = { supabase: { createClient: () => ({ from: table, channel: () => channel, removeChannel() {},
   auth: { getSession: async () => ({ data: { session: signedIn && { user: { id: signedIn } } } }), signOut: async () => {} },
-  rpc: async name => { if (name === "my_friends") return { data: { code: "FRIENDLY", hide: false, list: [{ id: "u3", name: "Cat", state: "friend" }] } }; if (name === "start_game") db = [row("mine", "g1", "u1", false), row("bob", "g1", "u2", false), ...db]; return { data: null }; } }) } };
+  rpc: async (name, sent) => { if (name === "invite_friends") invited = sent; if (name === "my_friends") return { data: { code: "FRIENDLY", hide: false, list: [{ id: "u3", name: "Cat", state: "friend" }] } }; if (name === "start_game") db = [row("mine", "g1", "u1", false), row("bob", "g1", "u2", false), ...db]; return { data: null }; } }) } };
 const heard = {}, posts = [];
 Object.assign(globalThis, { addEventListener: (name, job) => { heard[name] = job; }, location: { hostname: "localhost" }, document: { lastModified: "12/29/2026 10:00:00" } });
 let answer = 0; // 0 is no signal
@@ -222,6 +222,7 @@ db.find(r => r.id === "bob").scores = { 1: 5 };
 await online.sync(); assert.equal(said(), "game");
 assert.deepEqual([online.live().cards.map(c => c.id + (c.scores[1] ?? "")), online.pastRounds().map(r => r.id + r.others.length)], [["mine", "bob5"], ["old1"]]); // Bob's score came, and past rounds stayed
 assert.deepEqual([online.friends().code, online.playedWith()], ["FRIENDLY", [{ id: "u2", name: "bob" }]]); // Bob can be added, you can't
+await online.inviteFriends(["u3"]); assert.deepEqual(invited, { game: "g1", people: ["u3"] }); // into the round you're in
 db = db.filter(r => r.id !== "bob"); await online.sync(); assert.equal(online.live().cards.length, 1); // Bob left
 db.find(r => r.id === "mine").finished = true; await online.sync(); assert.deepEqual([online.live(), online.pastRounds().length], [null, 2]); said();
 online.keep({ date: 1, course: "outlane", tees: "White", scores: { 1: 4 } }); const [own] = online.waiting(); db.push({ ...row(own.id, null, "u1", true) });

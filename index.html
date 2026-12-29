@@ -22,6 +22,7 @@ small { font-size: 13px; color: var(--soft); }
 #course, .page { position: absolute; inset: 0 0 calc(54px + env(safe-area-inset-bottom)); }
 nav { position: absolute; inset: auto 0 0; display: flex; background: #fff; border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
 nav button { flex: 1; min-height: 53px; font-size: 12px; font-weight: 500; color: var(--soft); }
+nav [data-tab=home].news::after { content: ""; position: absolute; width: 10px; height: 10px; margin: -28px 0 0 -8px; border-radius: 50%; background: var(--flag); }
 nav button[aria-current] { color: var(--green); font-weight: 700; box-shadow: inset 0 3px var(--flag); }
 svg { display: block; width: 22px; height: 22px; margin: 0 auto 1px; fill: currentColor; }
 
@@ -148,6 +149,11 @@ select, input { font: inherit; font-size: 16px; color: inherit; min-height: 44px
 #mateList .mate > summary { min-height: 44px; padding: 10px 0; font-weight: 600; overflow-wrap: anywhere; }
 .theirs { padding-left: 14px; }
 .theirs details { border-top: 1px solid var(--line); }
+#asks > div + div { border-top: 1px solid var(--line); padding-top: 12px; margin-top: 12px; }
+#asks .answers { margin-top: 8px; }
+#askList { margin: 10px 0; }
+#askList label { min-height: 48px; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+#askList input { width: 26px; accent-color: var(--green); }
 #mateCode { width: 8em; text-transform: uppercase; }
 #myCode { letter-spacing: 2px; }
 #hideAll, .hideThis input { width: 26px; accent-color: var(--green); }
@@ -187,7 +193,7 @@ select, input { font: inherit; font-size: 16px; color: inherit; min-height: 44px
 #roundFacts b { display: block; white-space: nowrap; font-size: 24px; line-height: 1.15; color: var(--ink); }
 .page #friends { width: 100%; background: none; }
 #now h2 { font-size: 20px; text-wrap: balance; }
-#invite, #change { width: 100%; }
+#invite, #addMates, #change { width: 100%; }
 #now:not(.photo) #nowTop { display: grid; grid-template-columns: 1fr auto; }
 #nowTotal { grid-area: 1 / 2 / 3; text-align: right; }
 #nowTotal b { display: block; font-size: 20px; line-height: 1.25; }
@@ -358,8 +364,15 @@ tr.sub td { font-weight: 700; background: var(--tint); }
   <button id="keepShot" class="go">Save shot</button>
   <button id="dropShot" class="plain">Don't save it</button>
 </dialog>
+<dialog id="askMates" aria-labelledby="askTitle">
+  <form method="dialog"><h2 id="askTitle">Who's playing?</h2><button class="plain">Close</button></form>
+  <p class="soft">Friends you tick can join with one tap. No code needed.</p>
+  <div id="askList"></div>
+  <button id="askGo" class="go"></button>
+</dialog>
 <main id="home" class="page">
   <div id="brand"><img src="logo.svg" alt="Between Clubs"><h1 id="hello">Loading</h1></div>
+  <section class="box" id="asks" aria-label="Waiting for your answer" hidden></section>
   <section class="box" id="now" hidden>
     <div id="nowTop">
       <img id="nowPhoto" alt="">
@@ -370,6 +383,7 @@ tr.sub td { font-weight: 700; background: var(--tint); }
     <div id="with"></div>
     <label class="row hideThis" hidden><span></span><input type="checkbox"></label>
     <button id="resume" class="go"></button>
+    <button id="addMates">Add friends</button>
     <button id="invite"></button>
     <button id="change">Change course</button>
     <div id="ends"><button class="plain" data-do="finish">Finish round</button><button id="cancel" class="plain"></button></div>
@@ -813,6 +827,7 @@ function go(tab, look = null) {
   getWeather();
   drawWeather();
   if (tab === "home") getFeed();
+  getAsks();
 }
 document.querySelector("nav").onclick = e => { const b = e.target.closest("button"); if (b) { go(b.dataset.tab); online.sync(); } };
 // The tees you play, or White at a course that doesn't have them.
@@ -859,6 +874,7 @@ function refresh() {
   drawTrend();
   drawMates();
   drawHide();
+  drawAsks();
   getFeed();
   drawFeed();
   if (!join || !online.ready) return; // the rest is for opening a friend's link
@@ -917,9 +933,10 @@ const board = () => live.cards.map(q => ({ q, t: total(cardOf(q), q.scores), pts
       ${t.holes ? `<b>${fair() ? won : over}<small>${t.strokes} strokes${fair() ? ", " + over : pts === null ? "" : ", " + won}</small></b>` : ""}</li>`; }).join("");
 function drawTogether(playing) {
   $("with").hidden = !live;
-  if (live) $("with").innerHTML = `<ol>${board()}</ol>${live.cards.length === 1 ? "<p class=\"soft\">Nobody has joined yet. Send them the link, or read out the code.</p>" : ""}`;
-  $("invite").hidden = !playing;
-  $("invite").textContent = live ? "Send link" : online.user ? "Invite friends" : "Sign in to invite friends";
+  if (live) $("with").innerHTML = `<ol>${board()}</ol>${live.cards.length === 1 ? "<p class=\"soft\">Nobody has joined yet. Friends you've added can join from their Home screen. Anyone else needs the link or the code.</p>" : ""}`;
+  $("invite").hidden = none;
+  $("addMates").hidden = !live || !canAsk().length;
+  $("invite").textContent = live ? "Send link" : online.user ? (playing ? "Invite friends" : "Play with friends") : `Sign in to ${playing ? "invite" : "play with"} friends`;
   $("invite").dataset.do = live ? "share" : online.user ? "start" : "signIn";
   const state = live ? "in" : online.user ? "alone" : "out";
   $("together").hidden = live || state === "out" && !join;
@@ -1115,6 +1132,60 @@ function friendRound(r, open, playing) {
     <span>${!t.holes ? "<small>Just started</small>" : playing ? `<b>${toParText(t.toPar)}</b><small>after ${holes}</small>` : `<b>${t.strokes} (${toParText(t.toPar)})</b>${t.holes < 18 ? `<small>${holes}</small>` : ""}`}</span></summary>
     <div class="scroll"><table>${table(cardOf(r), r.scores, false, t.holes ? ["front", "back"].find(n => fitNine(n, [r.scores])) : null)}</table></div></details>`;
 }
+// Friend requests, and rounds friends have asked you into, at the top of Home. Asked for every 30 seconds at most, and never on the Play screen.
+let asksAt = 0;
+async function getAsks() {
+  if (!online.user || document.hidden || !$("course").inert || Date.now() - asksAt < 30e3) return;
+  asksAt = Date.now();
+  const had = JSON.stringify(online.friends());
+  await online.getFriends().catch(() => {}); // no signal: it tries again soon
+  if (JSON.stringify(online.friends()) !== had) refresh();
+}
+setInterval(() => getAsks(), 31e3);
+addEventListener("visibilitychange", () => getAsks());
+function drawAsks() {
+  const f = online.user && online.friends(), asks = f?.list.filter(p => p.state === "asks") ?? [], invites = f?.invites?.filter(known) ?? []; // a copy saved by an older app has no invites
+  const row = (text, kind, id, yes) => `<div><p>${text}</p><div class="answers"><button class="go" data-${kind}="${id}" data-yes="1">${yes}</button><button data-${kind}="${id}">Decline</button></div></div>`;
+  const html = invites.map(i => row(`<b>${esc(i.name)}</b> wants you in their round at ${courses[i.course].name}.`, "game", i.game, "Join")).join("")
+    + asks.map(p => row(`<b>${esc(p.name)}</b> wants to be friends.`, "person", p.id, "Accept")).join("");
+  $("asks").hidden = !html;
+  document.querySelector("nav [data-tab=home]").classList.toggle("news", !!html);
+  if ($("asks").dataset.html !== html) { $("asks").innerHTML = html; $("asks").dataset.html = html; } // only when it's changed, so a button can't move as you tap it
+}
+$("asks").onclick = async e => {
+  const { game, person, yes } = e.target.dataset;
+  if (!game && !person) return;
+  if (game && yes) {
+    if (live) return alert("You're already in a round. Finish or leave it, then join this one.");
+    return joinRound(online.friends().invites.find(i => i.game === game).code);
+  }
+  e.target.disabled = true;
+  await tryIt(() => game ? online.declineInvite(game) : online.answerFriend(person, !!yes));
+  e.target.disabled = false;
+  feedAt = 0; // who's in the feed may have changed
+  refresh();
+};
+// Picking friends to play with. Used to start a round with them, or to add them to the one you're in.
+const canAsk = () => (online.user && online.friends()?.list || []).filter(p => p.state === "friend" && !live?.cards.some(q => q.user_id === p.id));
+async function playTogether() {
+  if (!canAsk().length) return startTogether([]);
+  $("askList").innerHTML = canAsk().map(p => `<label class="row"><span>${esc(p.name)}</span><input type="checkbox" value="${p.id}"></label>`).join("");
+  $("askList").onchange();
+  $("askMates").showModal();
+}
+$("askList").onchange = () => {
+  const n = $("askList").querySelectorAll(":checked").length;
+  $("askGo").textContent = live ? "Add to my round" : n ? "Start round" : "Start with a code instead";
+  $("askGo").disabled = !!live && !n;
+};
+async function startTogether(people) {
+  if (!live && !await shareRound(online.startGame)) return;
+  if (people.length) await tryIt(() => online.inviteFriends(people)); // if this fails the round is still on, and Add friends is on Home
+  refresh();
+  go("home"); // Home has the code
+}
+$("askGo").onclick = () => { $("askMates").close(); startTogether([...$("askList").querySelectorAll(":checked")].map(b => b.value)); };
+$("addMates").onclick = () => playTogether();
 // The friends feed on Home. Only asked for when Home is on show, and once a minute at most.
 let feed = null, feedAt = 0, feedFailed = false, feedMore = false;
 const hasFriends = () => online.user && online.friends()?.list.some(p => p.state === "friend");
@@ -1182,7 +1253,7 @@ function drawMates() {
   const box = (title, rows) => rows.length ? `<section class="box"><h2>${title}</h2><div>${rows.join("")}</div></section>` : "";
   const person = (p, buttons) => `<div class="person"><span>${esc(p.name)}</span>${buttons.map(([what, text]) => `<button data-${what}="${p.id}">${text}</button>`).join("")}</div>`;
   const rounds = id => !theirs[id] || theirs[id] === "loading" ? "Loading…" : theirs[id] === "failed" ? "Couldn't load. Check your signal, then close and open this again." : theirs[id].map(r => friendRound(r, open)).join("") || "No rounds to show.";
-  $("mateList").innerHTML = box("Wants to be friends", asks.map(p => person(p, [["yes", "Accept"], ["no", "No"]])))
+  $("mateList").innerHTML = box("Wants to be friends", asks.map(p => person(p, [["yes", "Accept"], ["no", "Decline"]])))
     + box("Friends", friends.map(p => `<details class="mate" data-id="${p.id}" data-mate="${p.id}"${open.has(p.id) ? " open" : ""}><summary>${esc(p.name)}</summary><div class="theirs">${rounds(p.id)}</div><button class="plain" data-end="${p.id}">Remove friend</button></details>`))
     + box("Waiting for them to say yes", asked.map(p => person(p, [["no", "Cancel"]])))
     + box("People you've played with", played.map(p => person(p, [["ask", "Add"]])));
@@ -1256,7 +1327,7 @@ $("play").onclick = $("resume").onclick = () => {
 };
 $("change").onclick = () => go("courses");
 $("lookDone").onclick = () => go(inRound() ? "course" : "courses");
-$("friends").onclick = async () => { if (!online.user) signIn(); else if (await shareRound(online.startGame)) go("home"); }; // Home has the code
+$("friends").onclick = async () => { if (!online.user) signIn(); else playTogether(); };
 // Clears the round you're playing on your own.
 function clearRound() {
   scores = {};
@@ -1354,7 +1425,7 @@ function share(text, end) {
 $("together").onclick = $("invite").onclick = async e => {
   const what = e.target.dataset.do;
   if (what === "signIn") signIn();
-  if (what === "start") shareRound(online.startGame);
+  if (what === "start") playTogether();
   if (what === "share") {
     share(`Join my round on Between Clubs. Code: ${live.code}`, `?join=${live.code}${nine ? "&nine=" + nine : ""}`);
   }
