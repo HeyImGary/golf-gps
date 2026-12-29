@@ -212,8 +212,11 @@ th { font-size: 12px; font-weight: 500; color: var(--soft); }
 td, th { border-bottom: 1px solid var(--line); padding: 2px; height: 34px; }
 dialog td button { width: 100%; min-height: 40px; padding: 0; background: none; }
 dialog td .set { background: var(--tint); font-weight: 600; }
-#pad { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 12px 0 8px; }
+#pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 12px 0 8px; }
 #pad button { min-height: 62px; padding: 6px 2px; font-size: 18px; font-weight: 600; line-height: 1.2; align-content: start; }
+#pad[hidden], #typeForm[hidden] { display: none; }
+#typeForm { margin: 12px 0 8px; }
+#typeForm input { width: 90px; font-size: 20px; text-align: center; }
 #pickedUp { width: 100%; }
 #details { margin-bottom: 0; border-radius: 16px 16px 0 0; padding-bottom: max(16px, env(safe-area-inset-bottom)); }
 #details > div { margin-top: 12px; }
@@ -285,6 +288,7 @@ tr.sub td { font-weight: 700; background: var(--tint); }
   <form method="dialog"><h2 id="enterTitle"></h2><button class="plain">Close</button></form>
   <p id="enterPar" class="soft"></p>
   <div id="pad"></div>
+  <form id="typeForm" hidden><label>Score <input id="typeIn" type="number" inputmode="numeric" min="1" max="30" required></label><button>Save</button></form>
   <button id="pickedUp"></button>
   <button id="noScore" class="plain">Clear score</button>
 </dialog>
@@ -1174,7 +1178,11 @@ function enterScore(n, id) {
   entering = { n, id };
   $("enterTitle").textContent = (live ? (p === live.mine ? "You" : first(p.name)) + ", hole " : "Hole ") + n;
   $("enterPar").textContent = "Par " + par;
-  $("pad").innerHTML = Array.from({ length: Math.max(12, now ?? 0) }, (_, i) => `<button data-n="${i + 1}" aria-pressed="${i + 1 === now}">${i + 1} <small>${scoreName(i + 1, par)}</small></button>`).join("");
+  $("pad").innerHTML = Array.from({ length: 11 }, (_, i) => `<button data-n="${i + 1}" aria-pressed="${i + 1 === now}">${i + 1} <small>${scoreName(i + 1, par)}</small></button>`).join("")
+    + `<button id="other" aria-pressed="${now > 11}">${now > 11 ? now : "Other"} <small>Type it in</small></button>`;
+  $("pad").hidden = false;
+  $("typeForm").hidden = true;
+  $("typeIn").value = now > 11 ? now : "";
   $("pickedUp").dataset.n = most;
   $("pickedUp").textContent = `Picked up (counts as ${most})`;
   $("noScore").hidden = !now;
@@ -1188,7 +1196,14 @@ function enter(value) {
   drawRound();
   $("rows").querySelector(`[data-set="${n}"][data-card="${id}"]`)?.focus();
 }
-$("pad").onclick = e => { const b = e.target.closest("button"); if (b) enter(+b.dataset.n); };
+$("pad").onclick = e => {
+  const b = e.target.closest("button");
+  if (b?.id !== "other") return b && enter(+b.dataset.n);
+  $("pad").hidden = true; // leaves room for the phone's keyboard
+  $("typeForm").hidden = false;
+  $("typeIn").focus();
+};
+$("typeForm").onsubmit = e => { e.preventDefault(); enter(+$("typeIn").value); }; // the box only takes 1 to 30, like the database
 $("pickedUp").onclick = () => enter(+$("pickedUp").dataset.n);
 $("noScore").onclick = () => enter(0);
 async function finish() {

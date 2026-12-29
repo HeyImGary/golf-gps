@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Dashboard · Between Clubs</title>
+<link rel="icon" href="favicon.png">
+<style>
+:root { --green: #0d4f38; --flag: #ff7a45; --ink: #12241c; --soft: #55675f; --line: #dfe8e4; --tint: #e9f2ee; }
+* { box-sizing: border-box; }
+body { margin: 0; background: #f6f9f8; color: var(--ink); font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+header { background: var(--green); color: #fff; border-bottom: 4px solid var(--flag); }
+header div, main { max-width: 960px; margin: auto; padding: 14px 16px; }
+header div { display: flex; justify-content: space-between; align-items: center; }
+h1 { font-size: 22px; margin: 0; }
+h2 { font-size: 19px; margin: 28px 0 10px; }
+button, select, input { font: inherit; min-height: 44px; border-radius: 10px; border: 1px solid #8a9b94; background: #fff; color: var(--ink); padding: 0 12px; }
+button { font-weight: 600; cursor: pointer; }
+:focus-visible { outline: 3px solid var(--flag); outline-offset: 1px; }
+#tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 8px 0 0; }
+#tiles div, .box { background: #fff; border: 1px solid var(--line); border-radius: 14px; }
+#tiles div { padding: 12px 16px; display: flex; flex-direction: column-reverse; justify-content: flex-end; }
+#tiles dt, small, .soft { color: var(--soft); font-size: 14px; }
+#tiles dd { margin: 0; font-size: 32px; font-weight: 700; line-height: 1.2; }
+@media (max-width: 600px) { #tiles { gap: 8px; } #tiles div { padding: 10px; } #tiles dt { font-size: 13px; } #tiles dd { font-size: 24px; } }
+#scores { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; align-items: start; }
+#scores summary { min-height: 44px; padding-top: 12px; margin-bottom: -10px; color: var(--green); font-weight: 600; cursor: pointer; }
+@media (max-width: 800px) { #scores { grid-template-columns: 1fr; } }
+#scores article { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 14px; }
+#scores h3, #scores p { margin: 0; font-size: 16px; }
+#scores strong { font-size: 32px; line-height: 1.3; margin-right: 8px; }
+#scores ol { list-style: none; display: grid; grid-template-columns: repeat(9, 1fr); gap: 6px 0; margin: 10px 0 0; padding: 0; text-align: center; font-weight: 600; }
+#scores li small { display: block; font-size: 12px; font-weight: 400; }
+#more { margin-top: 12px; }
+.box { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; padding: 10px 14px; border-top: 1px solid var(--line); }
+thead th { border: 0; font-size: 14px; color: var(--soft); font-weight: 600; white-space: nowrap; }
+tbody th { font-weight: 600; }
+.bar { display: flex; align-items: center; gap: 8px; min-width: 120px; }
+.bar i { height: 12px; border-radius: 0 4px 4px 0; background: var(--green); }
+#filters { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; margin-bottom: 10px; }
+#filters label { display: grid; font-size: 14px; color: var(--soft); }
+#filters label:last-child { flex: 1; min-width: 180px; }
+#list { list-style: none; margin: 0; padding: 0; }
+#list li { padding: 12px 14px; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+#list li:first-child { border: 0; }
+#list p { margin: 4px 0; }
+.tag { background: var(--tint); border-radius: 6px; padding: 2px 8px; font-size: 14px; font-weight: 600; margin-right: 6px; }
+</style>
+</head>
+<body>
+<header><div><h1>Between Clubs dashboard</h1><button id="again">Refresh</button></div></header>
+<main>
+  <p id="msg" role="status">Loading…</p>
+  <button id="google" hidden>Sign in with Google</button>
+  <div id="all" hidden>
+    <dl id="tiles"></dl>
+    <h2>Scores</h2>
+    <div id="scores"></div>
+    <button id="more">Show all rounds</button>
+    <h2>Players</h2>
+    <div class="box"><table><thead><tr><th>Name<th>Last seen<th>Joined<th>Rounds<th>Home course</thead><tbody id="users"></tbody></table></div>
+    <h2>Courses</h2>
+    <div class="box"><table><thead><tr><th>Course<th>Rounds<th>Players<th>Last played</thead><tbody id="courses"></tbody></table></div>
+    <p class="soft">Only finished rounds count. When friends play together, each player's card counts as one round.</p>
+    <h2>Logs</h2>
+    <div id="filters">
+      <label>From <select id="env"><option value="prod">Prod (live site)<option value="dev">Dev (local copy)<option value="">Both</select></label>
+      <label>Type <select id="kind"><option value="">All types</select></label>
+      <label>Search <input id="find" type="search" placeholder="Words in the log"></label>
+    </div>
+    <p id="count" class="soft" role="status"></p>
+    <ul id="list" class="box"></ul>
+  </div>
+</main>
+<script src="supabase.js"></script>
+<script type="module">
+// Only for the owner: the database's dashboard() refuses anyone else. It shares its sign-in with the app, so signing in to one signs you in to both.
+import { SERVER, KEY, log } from "./log.js";
+import { COURSES } from "./courses.js";
+import { total, toParText } from "./score.js";
+const $ = id => document.getElementById(id);
+// Names and logs are typed by other people, so they must never be treated as part of the page.
+const esc = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt()};`);
+const day = t => t ? new Date(t).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "–";
+const time = t => new Date(t).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+const courseName = id => id ? COURSES[id]?.name ?? id : "–";
+const client = window.supabase.createClient(SERVER, KEY, { auth: { flowType: "pkce" } });
+let logs = [], rounds = [], cards;
+
+// Every hole's score, leaving out a nine nobody played.
+const holes = scores => [1, 10].filter(from => Object.keys(scores).some(n => n >= from && n < from + 9))
+  .map(from => `<ol>${Array.from({ length: 9 }, (_, i) => `<li><small>${from + i}</small>${esc(scores[from + i] ?? "–")}</li>`).join("")}</ol>`).join("");
+function drawScores(most) {
+  $("scores").innerHTML = rounds.slice(0, most).map(r => `<article><h3>${esc(r.name)}</h3><p>${r.strokes ? `<strong>${r.strokes}</strong>${toParText(r.toPar)}` : "No scores"}</p>
+    <p class="soft">${esc(courseName(r.course))}, ${esc(r.tees)} tees<br>${day(r.played_at)} · ${r.holes} holes</p>${r.holes ? `<details><summary>Scorecard</summary>${holes(r.scores)}</details>` : ""}</article>`).join("") || '<p class="soft">No finished rounds yet.</p>';
+  $("more").hidden = rounds.length <= most;
+}
+
+function drawLogs() {
+  const env = $("env").value, kind = $("kind").value, words = $("find").value.trim().toLowerCase();
+  const shown = logs.filter(l => (!env || l.env === env) && (!kind || l.kind === kind)
+    && `${l.message} ${l.browser} ${l.phone}`.toLowerCase().includes(words));
+  $("count").textContent = shown.length ? `${shown.length} shown, newest first` : "No logs match. That's good news if you're looking at Prod.";
+  $("list").hidden = !shown.length;
+  $("list").innerHTML = shown.map(l => `<li><span class="tag">${esc(l.env)}</span><span class="tag">${esc(l.kind)}</span><small>${time(l.at)}</small>
+    <p>${esc(l.message)}</p><small>Phone ${esc(l.phone.slice(0, 8))} · App published ${time(l.version)}<br>${esc(l.browser)}</small></li>`).join("");
+}
+async function load() {
+  $("msg").hidden = false;
+  $("msg").textContent = "Loading…";
+  const { data: { session } } = await client.auth.getSession();
+  $("google").hidden = !!session;
+  if (!session) { $("all").hidden = true; $("msg").textContent = "Sign in to see the dashboard."; return; }
+  const { data, error } = await client.rpc("dashboard");
+  if (error) {
+    if (error.code !== "P0001") log("action", error);
+    $("msg").textContent = error.code === "P0001" ? error.message + ". To use another account, sign out on the app's Profile tab first." : "Couldn't load. Check your signal and press Refresh.";
+    return;
+  }
+  try {
+    cards ??= Object.fromEntries(await Promise.all(Object.entries(COURSES).map(async ([id, c]) => [id, await (await fetch(c.files[1])).json()])));
+  } catch (e) { log("action", e); $("msg").textContent = "Couldn't load. Check your signal and press Refresh."; return; }
+  const { users, courses, problems } = data, week = Date.now() - 7 * 864e5;
+  logs = data.logs;
+  rounds = data.rounds.map(r => ({ ...r, ...total(cards[r.course][r.tees], r.scores) }));
+  const full = rounds.filter(r => r.holes === 18).map(r => r.toPar); // against par, as the courses differ
+  const finished = Object.values(courses).reduce((sum, c) => sum + c.rounds, 0);
+  drawScores(6);
+  $("tiles").innerHTML = [["Players", users.length], ["Seen in the last 7 days", users.filter(u => Date.parse(u.seen) > week).length],
+    ["Rounds finished", finished],
+    ["Best 18 holes, to par", full.length ? toParText(Math.min(...full)) : "–"], ["Average 18 holes, to par", full.length ? toParText(Math.round(full.reduce((a, b) => a + b) / full.length)) : "–"],
+    ["Live problems, last 7 days", problems]].map(([name, n]) => `<div><dt>${name}</dt><dd>${n}</dd></div>`).join("");
+  $("users").innerHTML = users.map(u => `<tr><th scope="row">${esc(u.name)}<td>${day(u.seen)}<td>${day(u.joined)}<td>${u.rounds}<td>${esc(courseName(u.home))}`).join("");
+  const rows = Object.keys({ ...COURSES, ...courses }).map(id => ({ id, rounds: 0, players: 0, ...courses[id] })).sort((a, b) => b.rounds - a.rounds);
+  $("courses").innerHTML = rows.map(c => `<tr><th scope="row">${esc(courseName(c.id))}<td><span class="bar">${c.rounds ? `<i style="width:${80 * c.rounds / rows[0].rounds}px"></i>` : ""}${c.rounds}</span><td>${c.players}<td>${day(c.last)}`).join("");
+  const kind = $("kind").value;
+  $("kind").innerHTML = '<option value="">All types' + [...new Set([...logs.map(l => l.kind), kind])].filter(Boolean).sort().map(k => `<option>${esc(k)}`).join("");
+  $("kind").value = kind;
+  drawLogs();
+  $("msg").hidden = true;
+  $("all").hidden = false;
+}
+$("env").onchange = $("kind").onchange = $("find").oninput = drawLogs;
+$("more").onclick = () => drawScores(rounds.length);
+$("again").onclick = load;
+$("google").onclick = async () => {
+  const { error } = await client.auth.signInWithOAuth({ provider: "google", options: { redirectTo: location.origin + location.pathname } });
+  if (error) { log("sign-in", error); $("msg").textContent = "Couldn't sign in. Check your signal and try again."; }
+};
+load();
+</script>
+</body>
+</html>
