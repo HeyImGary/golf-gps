@@ -127,6 +127,8 @@ select, input { font: inherit; font-size: 16px; color: inherit; min-height: 44px
 .open > * { margin: 0; }
 .open span { font-weight: 400; }
 #bagTitle, #numbersTitle { outline: 0; }
+#find { width: 100%; margin-top: 12px; }
+#noMatch:not(:empty) { margin-top: 14px; }
 .venue { position: relative; background: #fff; border: 1px solid var(--line); border-radius: 18px; overflow: hidden; margin-top: 14px; }
 .venue.on { border-color: var(--green); box-shadow: 0 0 0 1px var(--green); }
 .page .venue > button { position: relative; display: block; width: 100%; height: 150px; padding: 0; border-radius: 0; background: var(--green); color: #fff; opacity: 1; }
@@ -330,7 +332,9 @@ tr.sub td { font-weight: 700; background: var(--tint); }
 <main id="courses" class="page" hidden>
   <h1>Courses</h1>
   <p id="locked" class="soft"></p>
+  <input id="find" type="search" aria-label="Find a course" placeholder="Find a course" autocomplete="off">
   <div id="courseCards"></div>
+  <p id="noMatch" class="soft" role="status"></p>
   <p id="photos"><small><a href="https://open-meteo.com/">Weather by Open-Meteo</a><span id="forecastAge"></span>. Photos by Chris Heaton (cropped), <a href="https://creativecommons.org/licenses/by-sa/2.0/">CC BY-SA 2.0</a></small></p>
   <div id="pick" hidden>
     <button id="setHome"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 12h3v9h5v-6h4v6h5v-9h3z"/></svg><span></span></button>
@@ -697,6 +701,8 @@ function go(tab) {
   $("profile").hidden = tab !== "profile";
   $("bag").hidden = $("numbers").hidden = true;
   $("course").inert = tab !== "course";
+  $("find").value = ""; // the whole list again next time
+  findCourse();
   for (const b of document.querySelectorAll("nav button")) b.toggleAttribute("aria-current", b.dataset.tab === tab);
   if (tab === "course" && !courseOpened) { courseOpened = true; openCourse(); }
   getWeather();
@@ -883,6 +889,7 @@ function drawWeather() {
 $("tee").onclick = e => { const b = e.target.closest("button"); if (b) { teeOff = +b.dataset.t; drawWeather(); } };
 // Every course has a card. The one you've picked is open, and stays picked once a round has scores.
 function drawCourses(index, locked, playing) {
+  $("find").hidden = !!locked;
   $("locked").hidden = !locked && !none;
   $("locked").textContent = none ? "Pick a course to play." : "Finish or cancel your round to change course.";
   const home = homeCourse();
@@ -912,6 +919,14 @@ function drawCourses(index, locked, playing) {
   $("setHome").lastChild.textContent = course.id === home ? "Home course" : "Set as home course";
   $("pick").hidden = none;
 }
+// Shows only the courses with what you've typed in their name.
+function findCourse() {
+  const text = $("find").value.trim().toLowerCase();
+  for (const box of $("courseCards").children) box.hidden = !courses[box.dataset.course].name.toLowerCase().includes(text);
+  $("noMatch").textContent = $("courseCards").querySelector(".venue:not([hidden])") ? "" : "No courses match that.";
+}
+$("find").oninput = findCourse;
+$("find").onchange = () => $("find").blur(); // puts the keyboard away when you press enter
 function drawPast() {
   const { user } = online, count = online.waiting().length;
   const name = user && (user.user_metadata.full_name ?? user.email);
