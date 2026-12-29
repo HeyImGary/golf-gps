@@ -12,6 +12,7 @@ const write = (name, value) => localStorage.setItem(name, JSON.stringify(value))
 //   clubs   a copy of your clubs online: { "club name": carry in yards }
 //   notes   a copy of what else you've told the app: { "handicap": 14.2, "home": "outlane", "miss 7 iron": "right", "shots 7 iron": [158, 163] }
 //   clubEdits, noteEdits  changes to those waiting to be sent, null for one taken out
+//   friends a copy of your friend code, friends and asks: { code, hide, list: [{ id, name, state }] }
 //   me      your user id, so a shared round still shows when there's no signal to check your login
 export let user = null, ready = false;
 let changed = () => {}, handicap = () => null, channel, watching;
@@ -86,7 +87,7 @@ async function send() {
   const all = rounds.length || listed.me !== me || !game && Date.now() - listed.at > 300e3;
   if (all || game) {
     if (all) listed = { me, at: Date.now() }; // before asking, so a round started meanwhile still gets a fresh list
-    const query = client.from("rounds").select("id, user_id, name, played_at, course, tees, scores, entered, finished, game_id, handicap, stats, games(code)");
+    const query = client.from("rounds").select("id, user_id, name, played_at, course, tees, scores, entered, finished, game_id, handicap, stats, hidden, games(code)");
     // shortcut: the server gives 1,000 cards at most, load in pages if anyone ever gets near that
     const { data: rows, error } = await (all ? query.order("played_at", { ascending: false }) : query.eq("game_id", game));
     if (error) { if (all) listed = before; throw error; }
@@ -95,6 +96,7 @@ async function send() {
     write("cards", [...rows.map(({ played_at, games, ...r }) => ({ ...r, date: Date.parse(played_at), code: games?.code })), ...(all ? [] : read("cards", []).filter(c => c.game_id !== game))]);
     const online = new Set(rows.map(r => r.id)); // only let go of a round once we've seen it come back
     write("rounds", waiting().filter(r => !online.has(r.id)));
+    if (all) await getFriends().catch(e => log("sync", e)); // scores matter more, so this can't stop them
   }
   watch(live()?.mine.game_id);
   const card = live()?.mine, now = handicap(); // friends' phones need it to work out your points
@@ -130,7 +132,26 @@ export function setNote(name, value) {
   write("noteEdits", { ...read("noteEdits", {}), [name]: value });
   sync();
 }
+export const friends = () => read("friends", null);
+// Everyone you've shared a round with who isn't on your friends list yet: [{ id, name }]
+export function playedWith() {
+  const known = new Set([read("me", null), ...(friends()?.list ?? []).map(f => f.id)]);
+  // Cards are newest first, so going backwards keeps their latest name.
+  return [...new Map(read("cards", []).filter(c => !known.has(c.user_id)).reverse().map(c => [c.user_id, { id: c.user_id, name: c.name }])).values()];
+}
 // These need signal, and throw if it doesn't work.
+export async function getFriends() {
+  const me = user?.id, list = check(await client.rpc("my_friends"));
+  if (user?.id === me) write("friends", list);
+}
+export async function askFriend(who) { check(await client.rpc("ask_friend", who)); await getFriends(); } // { code } or { person }
+export async function answerFriend(person, yes) { check(await client.rpc("answer_friend", { person, yes })); await getFriends(); }
+export async function hideAll(hide) { check(await client.rpc("hide_rounds", { hide })); await getFriends(); }
+export async function hideRound(id, hidden) {
+  check(await client.from("rounds").update({ hidden }).eq("id", id));
+  write("cards", read("cards", []).map(c => c.id === id ? { ...c, hidden } : c));
+}
+export const friendRounds = async person => check(await client.rpc("friend_rounds", { person })).map(({ played_at, ...r }) => ({ ...r, date: Date.parse(played_at) }));
 export async function startGame(tees, scores, course) { check(await client.rpc("start_game", { tees, scores, course })); listed = { at: 0 }; await sync(); }
 export async function joinGame(code, tees, scores, course) { check(await client.rpc("join_game", { code, tees, scores, course })); listed = { at: 0 }; await sync(); }
 export async function setTees(tees) { check(await client.from("rounds").update({ tees }).eq("id", live().mine.id)); await sync(); }
@@ -155,7 +176,7 @@ export async function signOut() {
   await client.auth.signOut({ scope: "local" });
   watch();
   listed = { at: 0 };
-  for (const name of ["cards", "edits", "clubs", "clubEdits", "notes", "noteEdits", "me"]) localStorage.removeItem(name);
+  for (const name of ["cards", "edits", "clubs", "clubEdits", "notes", "noteEdits", "friends", "me"]) localStorage.removeItem(name);
   changed();
 }
 

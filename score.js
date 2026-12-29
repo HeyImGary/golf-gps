@@ -61,9 +61,10 @@ export function roundStats(rounds, courses) {
 const USED = [0, 0, 0, 1, 1, 1, 2, 2, 2, 3, 3, 3, 4, 4, 4, 5, 5, 6, 6, 7, 8]; // how many of your best count, by how many you have (5.2a)
 const EXTRA = { 3: -2, 4: -1, 6: -1 };
 // Goes through your rounds in order. Gives your handicap now, how many rounds counted, and what it was before each round.
+// last is your last 20 full rounds, oldest first: the handicap you played to in each (diff), whether it counts now, and your handicap after it.
 // shortcut: only full 18-hole rounds count, add 9-hole ones if the club publishes ratings for each nine
 export function handicaps(rounds, courses) {
-  let index = null, best = [], counted = 0, lastDate;
+  let index = null, best = [], last = [], counted = 0, lastDate;
   const before = new Map(), history = [];
   for (const r of [...rounds].sort((a, b) => a.date - b.date)) {
     before.set(r, index);
@@ -86,9 +87,11 @@ export function handicaps(rounds, courses) {
       index = Math.min(54, tenth(next));
       history.push({ date: r.date, index });
     }
+    last = [...last, { round: r, index }].slice(-20);
     lastDate = r.date;
   }
-  return { index, counted, before };
+  const counts = new Set(best.length < 3 ? [] : best.map((d, i) => i).sort((a, b) => best[a] - best[b]).slice(0, USED[best.length]));
+  return { index, counted, before, last: last.map((l, i) => ({ ...l, diff: best[i], counts: counts.has(i) })) };
 }
 
 // What a score is called on a hole, or "" past a triple bogey.

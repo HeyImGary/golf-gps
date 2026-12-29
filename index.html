@@ -95,7 +95,7 @@ h2 { font-size: 16px; }
 .box { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; margin-top: 12px; }
 .box > * + * { margin-top: 8px; }
 .soft { color: var(--soft); }
-.row, #account, .page form, dialog form, #clubs li, #numbers li { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.row, #account, .page form, dialog form, #clubs li, #numbers li, #trend li { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .row > :first-child { flex: 1; }
 /* One filled button per section. The rest stay light, and the ones that remove things are only words. */
 .page button, dialog button { background: var(--tint); color: var(--green); border-radius: 10px; padding: 0 14px; }
@@ -114,19 +114,41 @@ select, input { font: inherit; font-size: 16px; color: inherit; min-height: 44px
 #account p { font-size: 13px; color: var(--soft); }
 #index { font-size: 34px; font-weight: 700; line-height: 1.1; }
 #index:empty { display: none; }
-#clubs, #numbers ul { list-style: none; padding: 0; margin: 0; }
-#numbers li { min-height: 40px; }
+#openTrend { display: block; width: 100%; margin: 10px 0 4px; }
+#clubs, #numbers ul, #trend ul { list-style: none; padding: 0; margin: 0; }
+#numbers li, #trend li { min-height: 40px; }
+#trend li { padding: 6px 0; }
+#trend svg { width: 100%; height: auto; margin: 0; overflow: visible; }
+#trend text { font-size: 11px; fill: var(--soft); }
+#trend .grid { stroke: var(--line); }
+#trend .line { fill: none; stroke: var(--green); stroke-width: 2; stroke-linejoin: round; }
+#trend .round { fill: #fff; stroke: #6d8279; stroke-width: 2; }
+#trend .counts { fill: var(--flag); stroke: #b3440f; }
+#trend .picked { stroke: var(--ink); stroke-width: 3; }
+#trend .touch { fill: transparent; cursor: pointer; }
+.key { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 8px 0; font-size: 13px; }
+#trend .key svg { display: inline-block; width: 18px; height: 12px; vertical-align: -1px; margin-right: 5px; }
+#trendSay { min-height: 2.7em; }
 .halves { display: flex; gap: 24px; }
 .halves > div { flex: 1; }
-#numbers li b { text-align: right; }
-#clubs li + li, #numbers li + li { border-top: 1px solid var(--line); }
+#numbers li b, #trend li b { text-align: right; }
+#clubs li + li, #numbers li + li, #trend li + li { border-top: 1px solid var(--line); }
 #clubs span { flex: 1; }
 #clubs small { display: block; }
 .page #clubForm, .page #indexForm { flex-wrap: wrap; justify-content: flex-start; margin: 4px 0 8px; }
 .page .open { display: flex; align-items: center; justify-content: space-between; width: 100%; background: #fff; color: inherit; border-radius: 14px; }
 .open > * { margin: 0; }
 .open span { font-weight: 400; }
-#bagTitle, #numbersTitle { outline: 0; }
+#mateList .person { display: flex; align-items: center; gap: 8px; border-top: 1px solid var(--line); padding: 6px 0; }
+#mateList .person > :first-child { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+#mateList .mate { border-top: 1px solid var(--line); }
+#mateList .mate > summary { min-height: 44px; padding: 10px 0; font-weight: 600; overflow-wrap: anywhere; }
+.theirs { padding-left: 14px; }
+.theirs details { border-top: 1px solid var(--line); }
+#mateCode { width: 8em; text-transform: uppercase; }
+#myCode { letter-spacing: 2px; }
+#hideAll { width: 26px; accent-color: var(--green); }
+#bagTitle, #numbersTitle, #trendTitle, #matesTitle { outline: 0; }
 #finder { display: flex; gap: 8px; margin-top: 12px; }
 #finder[hidden] { display: none; }
 #find { flex: 1; min-width: 0; }
@@ -198,9 +220,19 @@ select, input { font: inherit; font-size: 16px; color: inherit; min-height: 44px
 summary { cursor: pointer; }
 #addClub summary, #ownIndex summary { color: var(--green); font-weight: 600; padding: 10px 0; }
 #past details + details { border-top: 1px solid var(--line); }
-#past summary { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; }
-#past summary span + span { text-align: right; white-space: nowrap; }
-#past summary small { display: block; }
+#past .hidden { border: 2px solid #b3440f; border-radius: 12px; background: #fff5ef; padding: 0 10px; margin: 8px 0; }
+#past .hidden + details { border-top-color: transparent; }
+#past .hidden + .hidden { border-top-color: #b3440f; }
+.badge { display: inline-flex; align-items: center; gap: 5px; margin-top: 4px; padding: 2px 9px; border-radius: 20px; background: #b3440f; color: #fff; font-size: 13px; font-weight: 600; }
+.badge svg { width: 15px; height: 15px; margin: 0; }
+.does { display: flex; flex-wrap: wrap; gap: 10px; margin: 12px 0; }
+.page .does button { flex: 1; display: flex; align-items: center; justify-content: center; gap: 7px; white-space: nowrap; background: #fff; border: 1px solid var(--green); }
+.page .does .delete { color: #a8261f; border-color: #a8261f; }
+.does svg { margin: 0; width: 19px; height: 19px; pointer-events: none; }
+.does small { flex: 1 1 100%; }
+#past summary, .theirs summary { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; }
+#past summary span + span, .theirs summary span + span { text-align: right; white-space: nowrap; }
+#past summary small, .theirs summary small { display: block; }
 dialog { width: min(440px, 100vw - 20px); max-height: calc(100dvh - 20px); border: 0; border-radius: 16px; padding: 10px 16px 16px;
   background: #fff; color: var(--ink); }
 dialog::backdrop { background: rgb(0 0 0 / .45); }
@@ -266,7 +298,7 @@ tr.sub td { font-weight: 700; background: var(--tint); }
   <div id="players" role="group" aria-label="Whose score" hidden></div>
   <button id="extras" hidden></button>
   <div id="bar">
-    <button id="blob"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1l5.500 5.500-1.400 1.400L13 4.800V11h-2V4.800L7.900 7.900 6.500 6.500zM12 13a5 5 0 1 0 0 10 5 5 0 0 0 0-10zm0 2a3 3 0 1 1 0 6 3 3 0 0 1 0-6z"/></svg>Picked up</button>
+    <button id="blob"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1l5.5 5.5-1.400 1.400L13 4.800V11h-2V4.800L7.900 7.900 6.5 6.5zM12 13a5 5 0 1 0 0 10 5 5 0 0 0 0-10zm0 2a3 3 0 1 1 0 6 3 3 0 0 1 0-6z"/></svg>Picked up</button>
     <div id="score" role="group" aria-label="Score">
       <button id="less" aria-label="One less">−</button>
       <p aria-live="polite"><b id="strokes">–</b><span id="vs">Score</span></p>
@@ -362,9 +394,11 @@ tr.sub td { font-weight: 700; background: var(--tint); }
   <section class="box" id="account"><p id="who"></p><button id="sign" class="plain"></button></section>
   <section class="box"><h2>My handicap</h2><p id="index"></p><p id="shots" class="soft"></p>
     <small id="indexFrom"></small>
+    <button id="openTrend">See my handicap graph</button>
     <details id="ownIndex"><summary>Type in my own</summary>
     <form id="indexForm"><label>Handicap <input id="typed" type="number" inputmode="decimal" min="0" max="54" step="0.1"></label><button>Save</button></form>
     <small>Leave it empty to use the app's.</small></details></section>
+  <button id="openMates" class="box open"><h2>My friends</h2><span id="mateCount" class="soft"></span></button>
   <button id="openStats" class="box open"><h2>My stats</h2><span class="soft">›</span></button>
   <button id="openClubs" class="box open"><h2>My clubs</h2><span id="clubCount" class="soft"></span></button>
   <section class="box"><h2>Past rounds</h2><div id="past"></div></section>
@@ -384,6 +418,24 @@ tr.sub td { font-weight: 700; background: var(--tint); }
   <button id="closeStats" class="plain">‹ Profile</button>
   <h1 id="numbersTitle" tabindex="-1">My stats</h1>
   <div id="figures"></div>
+</main>
+<main id="mates" class="page" hidden>
+  <button id="closeMates" class="plain">‹ Profile</button>
+  <h1 id="matesTitle" tabindex="-1">My friends</h1>
+  <section class="box" id="matesOut"><p>Sign in to add friends and see each other's rounds.</p><button id="matesSign" class="go">Sign in</button></section>
+  <div id="matesIn" hidden>
+    <section class="box"><button id="shareMe" class="go">Share my friend link</button><p class="soft">My code: <b id="myCode"></b></p>
+      <form id="mateForm"><label>Their code <input id="mateCode" maxlength="8" autocomplete="off" required></label><button>Ask to be friends</button></form></section>
+    <div id="mateList"></div>
+    <section class="box"><h2>Who sees my rounds</h2>
+      <label class="row"><span>Hide all my rounds from friends</span><input id="hideAll" type="checkbox"></label>
+      <small>Friends can see your finished rounds unless you hide them. To hide just one, open it in Past rounds. People you played with, and the owner of the app, can still see them.</small></section>
+  </div>
+</main>
+<main id="trend" class="page" hidden>
+  <button id="closeTrend" class="plain">‹ Profile</button>
+  <h1 id="trendTitle" tabindex="-1">My handicap</h1>
+  <div id="graph"></div>
 </main>
 <nav aria-label="Main">
   <button data-tab="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 12h3v9h5v-6h4v6h5v-9h3z"/></svg>Home</button>
@@ -707,7 +759,7 @@ function go(tab) {
   $("home").hidden = tab !== "home";
   $("courses").hidden = tab !== "courses";
   $("profile").hidden = tab !== "profile";
-  $("bag").hidden = $("numbers").hidden = true;
+  $("bag").hidden = $("numbers").hidden = $("trend").hidden = $("mates").hidden = true;
   $("course").inert = tab !== "course";
   $("find").value = ""; // the whole list again next time
   findCourse();
@@ -759,6 +811,8 @@ function refresh() {
   drawPast();
   drawClubs();
   drawStats();
+  drawTrend();
+  drawMates();
   if (!join || !online.ready) return; // the rest is for opening a friend's link
   const code = join;
   if (live) {
@@ -865,9 +919,9 @@ function drawRound() {
 }
 const SKY = {
   Sunny: ["#c98a00", "M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10zM11 1h2v4h-2zM11 19h2v4h-2zM1 11h4v2H1zM19 11h4v2h-4zM4.2 5.6l1.4-1.4 2.1 2.1-1.4 1.4zM16.3 17.7l1.4-1.4 2.1 2.1-1.4 1.4zM18.4 4.2l1.4 1.4-2.1 2.1-1.4-1.4zM6.3 16.3l1.4 1.4-2.1 2.1-1.4-1.4z"],
-  Cloudy: ["#6b786d", "M7 19a5 5 0 0 1-.6-9.960A6.500 6.500 0 0 1 19 10.600 4.300 4.300 0 0 1 18.500 19z"],
-  Rain: ["#2563c9", "M7 15a5 5 0 0 1-.6-9.960A6.500 6.500 0 0 1 19 6.600 4.300 4.300 0 0 1 18.500 15zM7 17h2l-1 5H6zM12 17h2l-1 5h-2zM17 17h2l-1 5h-2z"],
-  Snow: ["#4f8fd0", "M7 15a5 5 0 0 1-.6-9.960A6.500 6.500 0 0 1 19 6.600 4.300 4.300 0 0 1 18.500 15zM6 17h3v3H6zM11 19h3v3h-3zM16 17h3v3h-3z"] };
+  Cloudy: ["#6b786d", "M7 19a5 5 0 0 1-.6-9.960A6.5 6.5 0 0 1 19 10.600 4.300 4.300 0 0 1 18.5 19z"],
+  Rain: ["#2563c9", "M7 15a5 5 0 0 1-.6-9.960A6.5 6.5 0 0 1 19 6.600 4.300 4.300 0 0 1 18.5 15zM7 17h2l-1 5H6zM12 17h2l-1 5h-2zM17 17h2l-1 5h-2z"],
+  Snow: ["#4f8fd0", "M7 15a5 5 0 0 1-.6-9.960A6.5 6.5 0 0 1 19 6.600 4.300 4.300 0 0 1 18.5 15zM6 17h3v3H6zM11 19h3v3h-3zM16 17h3v3h-3z"] };
 const skyIcon = (name, colour = SKY[name][0]) => `<svg viewBox="0 0 24 24" aria-hidden="true" style="color: ${colour}"><path d="${SKY[name][1]}"/></svg>`;
 // 3:50pm, or 4pm on the hour.
 const clock = t => new Date(t).toLocaleTimeString("en-GB", { hour: "numeric", minute: "2-digit", hourCycle: "h12" }).replace(":00", "").replace(/\s/g, "").toLowerCase();
@@ -947,11 +1001,12 @@ function drawPast() {
   const open = new Set([...$("past").querySelectorAll("details[open]")].map(d => d.dataset.id));
   const past = online.pastRounds(), { before } = handicaps(past, courses);
   const half = r => { const all = [r, ...r.others].map(q => q.scores); return ["front", "back"].find(n => fitNine(n, all)); }; // no need to show nine empty holes
-  $("past").innerHTML = past.map(r => { const t = total(cardOf(r), r.scores); return `<details data-id="${r.id}"${open.has(r.id) ? " open" : ""}>
+  const allHidden = online.friends()?.hide, unseen = r => !r.waiting && (allHidden || r.hidden);
+  $("past").innerHTML = past.map(r => { const t = total(cardOf(r), r.scores); return `<details data-id="${r.id}"${unseen(r) ? ' class="hidden"' : ""}${open.has(r.id) ? " open" : ""}>
     <summary><span><b>${new Date(r.date).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}</b>
-      <small>${[courses[r.course].name, r.tees + " tees", r.others.length && "with " + r.others.map(q => esc(first(q.name))).join(", "), r.waiting && "only on this phone"].filter(Boolean).join(" · ")}</small></span>
+      <small>${[courses[r.course].name, r.tees + " tees", r.others.length && "with " + r.others.map(q => esc(first(q.name))).join(", "), r.waiting && "only on this phone"].filter(Boolean).join(" · ")}</small>${unseen(r) ? `<span class="badge">${EYE_OFF}Hidden</span>` : ""}</span>
       <span><b>${t.strokes} (${toParText(t.toPar)})</b><small>${[t.holes < 18 && `${t.holes} ${t.holes === 1 ? "hole" : "holes"}`, withShots(r, r.handicap ?? before.get(r) ?? null)].filter(Boolean).join(" · ")}</small></span></summary>
-    <div class="scroll"><table>${r.others.length ? groupTable([r, ...r.others], false, half(r)) : table(cardOf(r), r.scores, false, half(r))}</table></div><button class="plain" data-remove="${r.id}">Delete this round</button></details>`; }).join("") || "<p class=\"soft\">No rounds yet.</p>";
+    <div class="scroll"><table>${r.others.length ? groupTable([r, ...r.others], false, half(r)) : table(cardOf(r), r.scores, false, half(r))}</table></div><div class="does">${r.waiting ? "" : allHidden ? "<small>All your rounds are hidden. You can change that in My friends.</small>" : `<button data-hide="${r.id}">${r.hidden ? EYE + "Show" : EYE_OFF + "Hide"}</button>`}<button class="delete" data-remove="${r.id}">${BIN}Delete</button></div></details>`; }).join("") || "<p class=\"soft\">No rounds yet.</p>";
 }
 // 7 iron shows as 7i, 3 wood as 3w, Pitching wedge as PW. Clubs are saved under their full names.
 const short = name => name.replace(/^(\w)\w* wedge$/, "$1W").replace(/ ([whi])(ood|ybrid|ron)$/, "$1");
@@ -971,6 +1026,85 @@ function drawStats() {
     + Object.entries(s.holes).filter(([, holes]) => holes.length >= 6).map(([id, holes]) => `<section class="box"><h2>${courses[id].name}</h2><small>Your average on each hole, against par</small>
       <div class="halves">${spots("Hardest", holes.slice(0, 3))}${spots("Easiest", holes.slice(-3).reverse())}</div></section>`).join("");
 }
+// Your handicap as a line, and a dot for what you played to each round. Lower is better.
+const handicapText = n => n < 0 ? "+" + (-n).toFixed(1) : n.toFixed(1); // better than 0 is written with a plus
+let pickedRound = null; // the id of the round you've tapped on the graph
+function drawTrend() {
+  const { last, index } = handicaps(online.pastRounds(), courses), used = last.filter(l => l.counts).length;
+  if (!last.length) { $("graph").innerHTML = `<p class="box soft">Finish 3 full 18-hole rounds to see your handicap graph.</p>`; return; }
+  const all = last.flatMap(l => [l.diff, l.index ?? l.diff]), low = Math.min(...all), high = Math.max(...all);
+  const step = [2, 5, 10, 20].find(s => (high - low) / s <= 5) ?? 50, from = Math.floor(low / step) * step, to = Math.max(from + step, Math.ceil(high / step) * step);
+  const x = i => last.length === 1 ? 185 : 36 + i * 298 / (last.length - 1), y = n => 176 - (n - from) * 164 / (to - from), wide = 298 / Math.max(1, last.length - 1);
+  const date = (l, year) => new Date(l.round.date).toLocaleDateString("en-GB", { day: "numeric", month: "short", year });
+  const now = Math.max(0, pickedRound ? last.findIndex(l => l.round.id === pickedRound) : last.length - 1), p = last[now];
+  const line = last.map((l, i) => l.index === null ? "" : `${x(i).toFixed(1)},${y(l.index).toFixed(1)}`).filter(Boolean).join(" ");
+  $("graph").innerHTML = `<section class="box">
+    <p>${index === null ? `Finish ${3 - last.length} more full ${last.length === 2 ? "round" : "rounds"} to see your handicap.` : `Your best <b>${used}</b> of your last <b>${last.length}</b> full rounds ${used === 1 ? "counts" : "count"}. Lower is better.`}</p>
+    ${online.notes().handicap == null ? "" : `<small>You typed in your own handicap (${handicapText(online.notes().handicap)}), so the app uses that. This graph is worked out from your rounds.</small>`}
+    <div class="key">${index === null ? "" : '<span><svg viewBox="0 0 18 12"><path class="line" d="M0 6h18"/></svg>Your handicap</span><span><svg viewBox="0 0 18 12"><circle class="round counts" cx="9" cy="6" r="4.5"/></svg>Counts</span>'}<span><svg viewBox="0 0 18 12"><circle class="round" cx="9" cy="6" r="4.5"/></svg>${index === null ? "Round" : "Doesn't count"}</span></div>
+    <svg viewBox="0 0 344 200" role="img" aria-label="Graph of your handicap and rounds. The list below has the same numbers.">
+      ${Array.from({ length: (to - from) / step + 1 }, (_, i) => from + i * step).map(n => `<path class="grid" d="M28 ${y(n)}H344"/><text x="22" y="${y(n) + 4}" text-anchor="end">${n < 0 ? "+" + -n : n}</text>`).join("")}
+      <polyline class="line" points="${line}"/>
+      ${last.map((l, i) => `<circle class="round${l.counts ? " counts" : ""}${i === now ? " picked" : ""}" cx="${x(i)}" cy="${y(l.diff)}" r="5"/>`).join("")}
+      <text x="28" y="197">${date(last[0])}</text>${last.length > 1 ? `<text x="344" y="197" text-anchor="end">${date(last.at(-1))}</text>` : ""}
+      ${last.map((l, i) => `<rect class="touch" data-round="${l.round.id}" x="${x(i) - wide / 2}" y="0" width="${wide}" height="184"/>`).join("")}
+    </svg>
+    <p id="trendSay" aria-live="polite"><b>${date(p, "numeric")}, ${courses[p.round.course].name}</b><br>Played to ${handicapText(p.diff)}${index === null ? "" : p.counts ? ", counts" : ", doesn't count"}.${p.index === null ? "" : ` Handicap after: ${handicapText(p.index)}.`}</p></section>
+    <section class="box"><h2>Last ${last.length === 1 ? "round" : last.length + " rounds"}</h2><small>"Played to" is the handicap you played like that day, allowing for how hard the course is.</small>
+    <ul>${last.toReversed().map(l => `<li><span>${date(l, "numeric")}<br><small>${courses[l.round.course].name}</small></span><b>${handicapText(l.diff)}<br><small>${index === null ? "" : l.counts ? "Counts" : "Doesn't count"}</small></b></li>`).join("")}</ul></section>`;
+}
+$("graph").onclick = e => { const id = e.target.dataset.round; if (id) { pickedRound = id; drawTrend(); } };
+const EYE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5C6.5 5 2.7 9 1 12c1.7 3 5.5 7 11 7s9.3-4 11-7c-1.7-3-5.5-7-11-7zm0 11.5a4.5 4.5 0 1 1 0-9 4.5 4.5 0 0 1 0 9zm0-2.5a2 2 0 1 0 0-4 2 2 0 0 0 0 4z"/></svg>';
+const EYE_OFF = EYE.replace("</svg>", '<path d="M4 21 20 3" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg>');
+const BIN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6l1 2h4v2H4V5h4zM6 9h12l-1 12H7z"/></svg>';
+let theirs = {}; // friends' rounds you've opened: { user id: [round, …], "loading" or "failed" }
+function drawMates() {
+  const { user } = online, f = user && online.friends(), of = state => f?.list.filter(p => p.state === state) ?? [];
+  const asks = of("asks"), friends = of("friend"), asked = of("asked"), played = f ? online.playedWith() : [];
+  $("mateCount").textContent = (asks.length ? `${asks.length} to answer` : friends.length || (user ? "None yet" : "")) + " ›";
+  $("matesOut").hidden = !!user;
+  $("matesIn").hidden = !user;
+  if (!user) { theirs = {}; return; }
+  if (localStorage.getItem("friendCode")) { $("mateCode").value = localStorage.getItem("friendCode"); localStorage.removeItem("friendCode"); } // from a friend's link
+  $("myCode").textContent = f?.code ?? "–";
+  $("shareMe").disabled = $("hideAll").disabled = !f;
+  $("hideAll").checked = !!f?.hide;
+  const open = new Set([...$("mateList").querySelectorAll("details[open]")].map(d => d.dataset.id));
+  const box = (title, rows) => rows.length ? `<section class="box"><h2>${title}</h2><div>${rows.join("")}</div></section>` : "";
+  const person = (p, buttons) => `<div class="person"><span>${esc(p.name)}</span>${buttons.map(([what, text]) => `<button data-${what}="${p.id}">${text}</button>`).join("")}</div>`;
+  const round = r => { const t = total(cardOf(r), r.scores); return `<details data-id="${r.id}"${open.has(r.id) ? " open" : ""}><summary><span><b>${new Date(r.date).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}</b>
+    <small>${courses[r.course].name} · ${r.tees} tees</small></span><span><b>${t.strokes} (${toParText(t.toPar)})</b>${t.holes < 18 ? `<small>${t.holes} ${t.holes === 1 ? "hole" : "holes"}</small>` : ""}</span></summary>
+    <div class="scroll"><table>${table(cardOf(r), r.scores, false, ["front", "back"].find(n => fitNine(n, [r.scores])))}</table></div></details>`; };
+  const rounds = id => !theirs[id] || theirs[id] === "loading" ? "Loading…" : theirs[id] === "failed" ? "Couldn't load. Check your signal, then close and open this again." : theirs[id].map(round).join("") || "No rounds to show.";
+  $("mateList").innerHTML = box("Wants to be friends", asks.map(p => person(p, [["yes", "Accept"], ["no", "No"]])))
+    + box("Friends", friends.map(p => `<details class="mate" data-id="${p.id}" data-mate="${p.id}"${open.has(p.id) ? " open" : ""}><summary>${esc(p.name)}</summary><div class="theirs">${rounds(p.id)}</div><button class="plain" data-end="${p.id}">Remove friend</button></details>`))
+    + box("Waiting for them to say yes", asked.map(p => person(p, [["no", "Cancel"]])))
+    + box("People you've played with", played.map(p => person(p, [["ask", "Add"]])));
+}
+$("mateList").addEventListener("toggle", async e => { // opening a friend asks for their rounds again
+  const id = e.target.dataset.mate;
+  if (id && !e.target.open) delete theirs[id];
+  if (!id || !e.target.open || theirs[id]) return; // drawing the list again counts as opening it too
+  theirs[id] = "loading";
+  try { theirs[id] = await online.friendRounds(id); } catch (err) { log("action", err); theirs[id] = "failed"; }
+  drawMates();
+}, true);
+$("mateList").onclick = async e => {
+  const { yes, no, end, ask } = e.target.dataset;
+  if (!(yes || no || end || ask) || end && !confirm("Remove this friend? You won't see each other's rounds any more.")) return;
+  e.target.disabled = true;
+  await tryIt(() => ask ? online.askFriend({ person: ask }) : online.answerFriend(yes || no || end, !!yes));
+  drawMates();
+};
+$("mateForm").onsubmit = async e => {
+  e.preventDefault();
+  if (!named()) return login("name"); // so they know who's asking
+  if (await tryIt(() => online.askFriend({ code: $("mateCode").value }))) $("mateCode").value = "";
+  drawMates();
+};
+$("hideAll").onchange = async () => { await tryIt(() => online.hideAll($("hideAll").checked)); drawMates(); drawPast(); };
+$("shareMe").onclick = () => share("Be my friend on Between Clubs.", "?friend=" + online.friends().code);
+$("matesSign").onclick = () => signIn();
 function drawClubs() {
   const n = online.clubs().length;
   $("clubCount").textContent = `${n || "No"} ${n === 1 ? "club" : "clubs"} ›`;
@@ -1004,7 +1138,7 @@ $("indexForm").onsubmit = e => {
   refresh();
 };
 // My stats and My clubs are screens inside Profile, so the Profile button stays lit and takes you back.
-for (const [open, screen, title, close] of [["openStats", "numbers", "numbersTitle", "closeStats"], ["openClubs", "bag", "bagTitle", "closeClubs"]]) {
+for (const [open, screen, title, close] of [["openStats", "numbers", "numbersTitle", "closeStats"], ["openTrend", "trend", "trendTitle", "closeTrend"], ["openMates", "mates", "matesTitle", "closeMates"], ["openClubs", "bag", "bagTitle", "closeClubs"]]) {
   $(open).onclick = () => { $("profile").hidden = true; $(screen).hidden = false; $(screen).scrollTop = 0; $(title).focus(); };
   $(close).onclick = () => { go("profile"); $(open).focus(); };
 }
@@ -1103,17 +1237,22 @@ async function shareRound(begin) {
 }
 const joinRound = async code => { if (await shareRound((tees, own, from) => online.joinGame(code, tees, own, from))) go("course"); };
 $("together").onsubmit = e => { e.preventDefault(); joinRound($("joinCode").value); };
+function share(text, end) {
+  const url = location.origin + location.pathname + end;
+  if (navigator.share) navigator.share({ title: "Between Clubs", text, url }).catch(() => {}); // closing the share sheet isn't an error
+  else tryIt(async () => { await navigator.clipboard.writeText(url); alert("Link copied. Paste it to your friends."); });
+}
 $("together").onclick = $("invite").onclick = async e => {
   const what = e.target.dataset.do;
   if (what === "signIn") signIn();
   if (what === "start") shareRound(online.startGame);
   if (what === "share") {
-    const url = `${location.origin}${location.pathname}?join=${live.code}${nine ? "&nine=" + nine : ""}`;
-    if (navigator.share) navigator.share({ title: "Between Clubs", text: `Join my round on Between Clubs. Code: ${live.code}`, url }).catch(() => {}); // closing the share sheet isn't an error
-    else tryIt(async () => { await navigator.clipboard.writeText(url); alert("Link copied. Paste it to your friends."); });
+    share(`Join my round on Between Clubs. Code: ${live.code}`, `?join=${live.code}${nine ? "&nine=" + nine : ""}`);
   }
 };
 $("past").onclick = async e => {
+  const hide = online.pastRounds().find(r => r.id === e.target.dataset.hide);
+  if (hide) { await tryIt(() => online.hideRound(hide.id, !hide.hidden)); return drawPast(); }
   const round = online.pastRounds().find(r => r.id === e.target.dataset.remove);
   if (!round || !confirm("Delete this round for good?")) return;
   try { await online.remove(round); } catch (e) { log("action", e); alert("Couldn't delete it. Check your signal and try again."); }
@@ -1253,6 +1392,8 @@ try {
   })));
   $("courseCards").innerHTML = Object.values(courses).map(c => `<section class="venue" data-course="${c.id}"><button>${c.photo ? `<img src="${c.photo}" alt="">` : ""}<span><strong>${c.name}</strong><span data-line></span></span></button></section>`).join("");
   const asked = new URLSearchParams(location.search), invite = asked.get("join");
+  if (asked.get("friend")) { localStorage.setItem("friendCode", asked.get("friend")); history.replaceState(null, "", location.pathname); }
+  const fromFriend = localStorage.getItem("friendCode");
   setJoin(invite ?? localStorage.getItem("join")); // remembered while they sign in
   if (invite) history.replaceState(null, "", location.pathname);
   live = online.live();
@@ -1260,6 +1401,7 @@ try {
   if (!inRound()) backHome();
   online.start(refresh, myIndex);
   go(!join && (live || Object.keys(scores).length) ? "course" : "home"); // straight back to a round you're playing
+  if (fromFriend) { go("profile"); $("openMates").click(); }
   pickNearest();
   const checkWeather = () => { getWeather(); draw(); drawWeather(); }; // the hour may have changed, even with no new forecast
   setInterval(checkWeather, 10 * 60e3);

@@ -118,6 +118,12 @@ near(index(Array(20).fill(18)), d(18), 1e-9);
 near(handicaps([10, ...Array(20).fill(18)].map((n, i) => over(n, i * 400)), all).index, d(18), 1e-9); // only the last 20 count
 const partRound = over(18, 9); delete partRound.scores[18];
 assert.equal(handicaps([over(18, 1), over(18, 2), partRound], all).counted, 2);
+// The graph shows the last 20 full rounds and which count: the best 8 of 20, the best 1 of 3, and none before a handicap.
+const shown = list => handicaps(list.map((n, i) => over(n, i)), all).last;
+const twentyOne = shown([5, ...Array.from({ length: 20 }, (_, i) => 30 - i)]);
+assert.deepEqual([twentyOne.length, twentyOne.findIndex(l => l.counts), twentyOne.filter(l => l.counts).length], [20, 12, 8]);
+assert.deepEqual([shown([20, 18, 19]).map(l => l.counts), shown([20, 18]).map(l => l.counts)], [[false, true, false], [false, false]]);
+assert.deepEqual([shown([20, 18, 19]).map(l => l.index === null), shown([20, 18])[1].diff], [[true, true, false], d(18)]);
 const wild = over(18, 1); wild.scores[1] = 30; // par 3, so it counts as 8, which is 4 more than the 4 in over(18)
 assert.equal(handicaps([wild, over(40, 2), over(40, 3)], all).index, Math.round((d(22) - 2) * 10) / 10);
 // 7 or more better than your handicap takes 1 off every round, 10 or more takes 2
@@ -201,7 +207,7 @@ const channel = { on: () => channel, subscribe: () => channel };
 globalThis.localStorage = { getItem: k => store[k] ?? null, setItem: (k, v) => { store[k] = v; }, removeItem: k => { delete store[k]; } };
 globalThis.window = { supabase: { createClient: () => ({ from: table, channel: () => channel, removeChannel() {},
   auth: { getSession: async () => ({ data: { session: signedIn && { user: { id: signedIn } } } }), signOut: async () => {} },
-  rpc: async name => { if (name === "start_game") db = [row("mine", "g1", "u1", false), row("bob", "g1", "u2", false), ...db]; return { data: null }; } }) } };
+  rpc: async name => { if (name === "my_friends") return { data: { code: "FRIENDLY", hide: false, list: [{ id: "u3", name: "Cat", state: "friend" }] } }; if (name === "start_game") db = [row("mine", "g1", "u1", false), row("bob", "g1", "u2", false), ...db]; return { data: null }; } }) } };
 const heard = {}, posts = [];
 Object.assign(globalThis, { addEventListener: (name, job) => { heard[name] = job; }, location: { hostname: "localhost" }, document: { lastModified: "12/29/2026 10:00:00" } });
 let answer = 0; // 0 is no signal
@@ -215,12 +221,14 @@ await online.startGame("White", {}, "outlane"); assert.equal(said(), "all");
 db.find(r => r.id === "bob").scores = { 1: 5 };
 await online.sync(); assert.equal(said(), "game");
 assert.deepEqual([online.live().cards.map(c => c.id + (c.scores[1] ?? "")), online.pastRounds().map(r => r.id + r.others.length)], [["mine", "bob5"], ["old1"]]); // Bob's score came, and past rounds stayed
+assert.deepEqual([online.friends().code, online.playedWith()], ["FRIENDLY", [{ id: "u2", name: "bob" }]]); // Bob can be added, you can't
 db = db.filter(r => r.id !== "bob"); await online.sync(); assert.equal(online.live().cards.length, 1); // Bob left
 db.find(r => r.id === "mine").finished = true; await online.sync(); assert.deepEqual([online.live(), online.pastRounds().length], [null, 2]); said();
 online.keep({ date: 1, course: "outlane", tees: "White", scores: { 1: 4 } }); const [own] = online.waiting(); db.push({ ...row(own.id, null, "u1", true) });
 await online.sync(); assert.deepEqual([said(), online.waiting().length], ["all", 0]); // a round sent from this phone has to be seen online
 const now = Date.now; Date.now = () => now() + 301e3; await online.sync(); assert.equal(said(), "all"); Date.now = now;
-await online.signOut(); await online.sync(); assert.equal(said(), "all"); // signed back in
+await online.hideRound("mine", true); assert.equal(online.pastRounds().find(r => r.id === "mine").hidden, true); said();
+await online.signOut(); assert.equal(online.friends(), null); await online.sync(); assert.equal(said(), "all"); // signed back in
 console.warn = warn;
 
 // Problems wait on the phone with no signal, then go once each, marked dev or prod, with nothing private in them.
