@@ -150,7 +150,12 @@ select, input { font: inherit; font-size: 16px; color: inherit; min-height: 44px
 .theirs details { border-top: 1px solid var(--line); }
 #mateCode { width: 8em; text-transform: uppercase; }
 #myCode { letter-spacing: 2px; }
-#hideAll { width: 26px; accent-color: var(--green); }
+#hideAll, .hideThis input { width: 26px; accent-color: var(--green); }
+.hideThis[hidden] { display: none; }
+#feed h3 { margin: 12px 0 0; font-size: 14px; color: var(--soft); }
+#feed .theirs { padding: 0; }
+#feed .theirs details:first-child { border: 0; }
+#feed button { width: 100%; }
 #bagTitle, #numbersTitle, #trendTitle, #matesTitle { outline: 0; }
 #finder { display: flex; gap: 8px; margin-top: 12px; }
 #finder[hidden] { display: none; }
@@ -363,12 +368,14 @@ tr.sub td { font-weight: 700; background: var(--tint); }
       <p id="nowTotal"></p>
     </div>
     <div id="with"></div>
+    <label class="row hideThis" hidden><span></span><input type="checkbox"></label>
     <button id="resume" class="go"></button>
     <button id="invite"></button>
     <button id="change">Change course</button>
     <div id="ends"><button class="plain" data-do="finish">Finish round</button><button id="cancel" class="plain"></button></div>
   </section>
   <section class="box" id="together" hidden></section>
+  <section class="box" id="feed" hidden></section>
   <p id="credits"><small>Photo by Chris Heaton (cropped), <a href="https://creativecommons.org/licenses/by-sa/2.0/">CC BY-SA 2.0</a></small></p>
 </main>
 <main id="courses" class="page" hidden>
@@ -389,6 +396,7 @@ tr.sub td { font-weight: 700; background: var(--tint); }
       <div id="tee" role="group" aria-labelledby="teeTitle"></div>
       <div id="roundFacts"></div>
     </details>
+    <label class="row hideThis" hidden><span></span><input type="checkbox"></label>
     <button id="play" class="go"></button>
     <button id="look">Look at the holes</button>
     <button id="friends"></button>
@@ -434,7 +442,7 @@ tr.sub td { font-weight: 700; background: var(--tint); }
     <div id="mateList"></div>
     <section class="box"><h2>Who sees my rounds</h2>
       <label class="row"><span>Hide all my rounds from friends</span><input id="hideAll" type="checkbox"></label>
-      <small>Friends can see your finished rounds unless you hide them. To hide just one, open it in Past rounds. People you played with, and the owner of the app, can still see them.</small></section>
+      <small>Friends can see your finished rounds unless you hide them. To hide just one, tick the box before you play, or open it in Past rounds after. People you played with, and the owner of the app, can still see them.</small></section>
   </div>
 </main>
 <main id="trend" class="page" hidden>
@@ -804,6 +812,7 @@ function go(tab, look = null) {
   if (tab === "course" && !look && !gpsOn) { gpsOn = true; startGps(); } // looking round doesn't need to know where you are
   getWeather();
   drawWeather();
+  if (tab === "home") getFeed();
 }
 document.querySelector("nav").onclick = e => { const b = e.target.closest("button"); if (b) { go(b.dataset.tab); online.sync(); } };
 // The tees you play, or White at a course that doesn't have them.
@@ -849,6 +858,9 @@ function refresh() {
   drawStats();
   drawTrend();
   drawMates();
+  drawHide();
+  getFeed();
+  drawFeed();
   if (!join || !online.ready) return; // the rest is for opening a friend's link
   const code = join;
   if (live) {
@@ -1038,7 +1050,7 @@ function drawPast() {
   const open = new Set([...$("past").querySelectorAll("details[open]")].map(d => d.dataset.id));
   const past = online.pastRounds(), { before } = handicaps(past, courses);
   const half = r => { const all = [r, ...r.others].map(q => q.scores); return ["front", "back"].find(n => fitNine(n, all)); }; // no need to show nine empty holes
-  const allHidden = online.friends()?.hide, unseen = r => !r.waiting && (allHidden || r.hidden);
+  const allHidden = online.friends()?.hide, unseen = r => allHidden && !r.waiting || r.hidden;
   $("past").innerHTML = past.map(r => { const t = total(cardOf(r), r.scores); return `<details data-id="${r.id}"${unseen(r) ? ' class="hidden"' : ""}${open.has(r.id) ? " open" : ""}>
     <summary><span><b>${new Date(r.date).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}</b>
       <small>${[courses[r.course].name, r.tees + " tees", r.others.length && "with " + r.others.map(q => esc(first(q.name))).join(", "), r.waiting && "only on this phone"].filter(Boolean).join(" · ")}</small>${unseen(r) ? `<span class="badge">${EYE_OFF}Hidden</span>` : ""}</span>
@@ -1094,6 +1106,66 @@ $("graph").onclick = e => { const id = e.target.dataset.round; if (id) { pickedR
 const EYE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5C6.5 5 2.7 9 1 12c1.7 3 5.5 7 11 7s9.3-4 11-7c-1.7-3-5.5-7-11-7zm0 11.5a4.5 4.5 0 1 1 0-9 4.5 4.5 0 0 1 0 9zm0-2.5a2 2 0 1 0 0-4 2 2 0 0 0 0 4z"/></svg>';
 const EYE_OFF = EYE.replace("</svg>", '<path d="M4 21 20 3" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg>');
 const BIN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6l1 2h4v2H4V5h4zM6 9h12l-1 12H7z"/></svg>';
+// One of a friend's rounds, which opens to show the card. In the feed it has their name, and playing is a round that isn't finished.
+const known = r => courses[r.course]; // a friend's app may be newer, and have a course this one doesn't
+function friendRound(r, open, playing) {
+  const t = total(cardOf(r), r.scores), when = new Date(r.date).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: r.name ? undefined : "numeric" });
+  const holes = `${t.holes} ${t.holes === 1 ? "hole" : "holes"}`, where = `${courses[r.course].name} · ${r.tees} tees`;
+  return `<details data-id="${r.id}"${open.has(r.id) ? " open" : ""}><summary><span><b>${r.name ? esc(r.name) : when}</b><small>${r.name && !playing ? when + " · " : ""}${where}</small></span>
+    <span>${!t.holes ? "<small>Just started</small>" : playing ? `<b>${toParText(t.toPar)}</b><small>after ${holes}</small>` : `<b>${t.strokes} (${toParText(t.toPar)})</b>${t.holes < 18 ? `<small>${holes}</small>` : ""}`}</span></summary>
+    <div class="scroll"><table>${table(cardOf(r), r.scores, false, t.holes ? ["front", "back"].find(n => fitNine(n, [r.scores])) : null)}</table></div></details>`;
+}
+// The friends feed on Home. Only asked for when Home is on show, and once a minute at most.
+let feed = null, feedAt = 0, feedFailed = false, feedMore = false;
+const hasFriends = () => online.user && online.friends()?.list.some(p => p.state === "friend");
+async function getFeed() {
+  if (!hasFriends() || $("home").hidden || document.hidden || Date.now() - feedAt < 60e3) return;
+  feedAt = Date.now();
+  const id = online.user.id;
+  try {
+    const got = await online.friendsFeed();
+    if (online.user?.id !== id) return;
+    feed = { playing: got.playing.filter(known), rounds: got.rounds.filter(known) };
+    feedFailed = false;
+  } catch (e) { log("action", e); feedFailed = true; }
+  drawFeed();
+}
+function drawFeed() {
+  const { user } = online;
+  if (!user) { feed = null; feedAt = 0; }
+  $("feed").hidden = !user || !online.friends();
+  if ($("feed").hidden) return;
+  if (!hasFriends()) { $("feed").innerHTML = `<h2>Friends</h2><p class="soft">Add friends to see their rounds here.</p><button data-feed="add">Add friends</button>`; return; }
+  const open = new Set([...$("feed").querySelectorAll("details[open]")].map(d => d.dataset.id)), list = (title, rows) => rows.length ? `<h3>${title}</h3><div class="theirs">${rows.join("")}</div>` : "";
+  const beside = new Set(live?.cards.map(q => q.id)), playing = (feed?.playing ?? []).filter(r => !beside.has(r.id)), rounds = feed?.rounds ?? []; // your own round shows theirs above
+  $("feed").innerHTML = `<h2>Friends</h2>${list("Playing now", playing.map(r => friendRound(r, open, true)))}${list("Latest rounds", rounds.slice(0, feedMore ? 20 : 5).map(r => friendRound(r, open)))}`
+    + (feedFailed ? `<p class="soft">Couldn't get the latest. Check your signal.</p>` : !feed ? `<p class="soft">Loading…</p>` : playing.length + rounds.length ? "" : `<p class="soft">Nothing yet. Your friends' rounds will show here.</p>`)
+    + (rounds.length > 5 && !feedMore ? `<button data-feed="more">Show more</button>` : "");
+}
+$("feed").onclick = e => {
+  if (e.target.dataset.feed === "add") { go("profile"); $("openMates").click(); }
+  if (e.target.dataset.feed === "more") { feedMore = true; drawFeed(); }
+};
+addEventListener("visibilitychange", () => getFeed());
+
+// Hiding a round before or while you play it. On your own the choice waits on this phone until the round is saved.
+const hiding = () => live ? !!live.mine.hidden : !!localStorage.getItem("hideRound");
+function drawHide() {
+  const f = online.user && online.friends();
+  for (const box of document.querySelectorAll(".hideThis")) {
+    box.hidden = !f || box.parentNode === $("now") && !inRound();
+    box.firstElementChild.textContent = f?.hide ? "All your rounds are hidden from friends" : "Hide this round from friends";
+    box.lastElementChild.checked = f?.hide || hiding();
+    box.lastElementChild.disabled = !!f?.hide;
+  }
+}
+for (const box of document.querySelectorAll(".hideThis")) box.onchange = async e => {
+  const hide = e.target.checked;
+  if (live) await tryIt(() => online.hideRound(live.mine.id, hide));
+  else if (hide) localStorage.setItem("hideRound", "yes");
+  else localStorage.removeItem("hideRound");
+  refresh();
+};
 let theirs = {}; // friends' rounds you've opened: { user id: [round, …], "loading" or "failed" }
 function drawMates() {
   const { user } = online, f = user && online.friends(), of = state => f?.list.filter(p => p.state === state) ?? [];
@@ -1109,10 +1181,7 @@ function drawMates() {
   const open = new Set([...$("mateList").querySelectorAll("details[open]")].map(d => d.dataset.id));
   const box = (title, rows) => rows.length ? `<section class="box"><h2>${title}</h2><div>${rows.join("")}</div></section>` : "";
   const person = (p, buttons) => `<div class="person"><span>${esc(p.name)}</span>${buttons.map(([what, text]) => `<button data-${what}="${p.id}">${text}</button>`).join("")}</div>`;
-  const round = r => { const t = total(cardOf(r), r.scores); return `<details data-id="${r.id}"${open.has(r.id) ? " open" : ""}><summary><span><b>${new Date(r.date).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}</b>
-    <small>${courses[r.course].name} · ${r.tees} tees</small></span><span><b>${t.strokes} (${toParText(t.toPar)})</b>${t.holes < 18 ? `<small>${t.holes} ${t.holes === 1 ? "hole" : "holes"}</small>` : ""}</span></summary>
-    <div class="scroll"><table>${table(cardOf(r), r.scores, false, ["front", "back"].find(n => fitNine(n, [r.scores])))}</table></div></details>`; };
-  const rounds = id => !theirs[id] || theirs[id] === "loading" ? "Loading…" : theirs[id] === "failed" ? "Couldn't load. Check your signal, then close and open this again." : theirs[id].map(round).join("") || "No rounds to show.";
+  const rounds = id => !theirs[id] || theirs[id] === "loading" ? "Loading…" : theirs[id] === "failed" ? "Couldn't load. Check your signal, then close and open this again." : theirs[id].map(r => friendRound(r, open)).join("") || "No rounds to show.";
   $("mateList").innerHTML = box("Wants to be friends", asks.map(p => person(p, [["yes", "Accept"], ["no", "No"]])))
     + box("Friends", friends.map(p => `<details class="mate" data-id="${p.id}" data-mate="${p.id}"${open.has(p.id) ? " open" : ""}><summary>${esc(p.name)}</summary><div class="theirs">${rounds(p.id)}</div><button class="plain" data-end="${p.id}">Remove friend</button></details>`))
     + box("Waiting for them to say yes", asked.map(p => person(p, [["no", "Cancel"]])))
@@ -1123,7 +1192,7 @@ $("mateList").addEventListener("toggle", async e => { // opening a friend asks f
   if (id && !e.target.open) delete theirs[id];
   if (!id || !e.target.open || theirs[id]) return; // drawing the list again counts as opening it too
   theirs[id] = "loading";
-  try { theirs[id] = await online.friendRounds(id); } catch (err) { log("action", err); theirs[id] = "failed"; }
+  try { theirs[id] = (await online.friendRounds(id)).filter(known); } catch (err) { log("action", err); theirs[id] = "failed"; }
   drawMates();
 }, true);
 $("mateList").onclick = async e => {
@@ -1131,6 +1200,7 @@ $("mateList").onclick = async e => {
   if (!(yes || no || end || ask) || end && !confirm("Remove this friend? You won't see each other's rounds any more.")) return;
   e.target.disabled = true;
   await tryIt(() => ask ? online.askFriend({ person: ask }) : online.answerFriend(yes || no || end, !!yes));
+  feedAt = 0; // who's in the feed may have changed
   drawMates();
 };
 $("mateForm").onsubmit = async e => {
@@ -1139,7 +1209,7 @@ $("mateForm").onsubmit = async e => {
   if (await tryIt(() => online.askFriend({ code: $("mateCode").value }))) $("mateCode").value = "";
   drawMates();
 };
-$("hideAll").onchange = async () => { await tryIt(() => online.hideAll($("hideAll").checked)); drawMates(); drawPast(); };
+$("hideAll").onchange = async () => { await tryIt(() => online.hideAll($("hideAll").checked)); drawMates(); drawPast(); drawHide(); };
 $("shareMe").onclick = () => share("Be my friend on Between Clubs.", "?friend=" + online.friends().code);
 $("matesSign").onclick = () => signIn();
 function drawClubs() {
@@ -1192,6 +1262,7 @@ function clearRound() {
   scores = {};
   localStorage.setItem("scores", "{}");
   localStorage.removeItem("started");
+  localStorage.removeItem("hideRound");
   backHome();
 }
 // Signing in: with Google, or with a code sent to any email. Someone new who used an email then types their name, so friends know who they are.
@@ -1258,9 +1329,9 @@ async function tryIt(job) {
 // Scores already typed can come into the shared round, or be saved as a round of their own.
 async function shareRound(begin) {
   if (!named()) { login("name"); return false; }
-  const n = total(card, scores).holes, round = { course: course.id, tees: myTees, scores, handicap: myIndex(), stats: roundsStats(scores) };
+  const n = total(card, scores).holes, round = { course: course.id, tees: myTees, scores, handicap: myIndex(), stats: roundsStats(scores), hidden: hiding() };
   const bring = n && confirm(`You already have scores for ${n} ${n === 1 ? "hole" : "holes"}. Bring them into this round?\n\nOK brings them in. Cancel saves them on your profile.`);
-  if (!await tryIt(() => begin(round.tees, bring ? scores : {}, round.course))) return false;
+  if (!await tryIt(() => begin(round.tees, bring ? scores : {}, round.course, round.hidden))) return false;
   // Scores from a different course can't come into the round, so they're kept as a round of their own too.
   const apart = n && (!bring || online.live()?.mine.course !== round.course);
   if (apart) online.keep({ date: Date.now(), ...round });
@@ -1273,7 +1344,7 @@ async function shareRound(begin) {
   online.sync();
   return true;
 }
-const joinRound = async code => { if (await shareRound((tees, own, from) => online.joinGame(code, tees, own, from))) go("course"); };
+const joinRound = async code => { if (await shareRound((tees, own, from, hidden) => online.joinGame(code, tees, own, from, hidden))) go("course"); };
 $("together").onsubmit = e => { e.preventDefault(); joinRound($("joinCode").value); };
 function share(text, end) {
   const url = location.origin + location.pathname + end;
@@ -1390,7 +1461,7 @@ async function finish() {
     if (!confirm("Finish your round? Your card is saved and can't be changed after.") || !await tryIt(() => online.finishGame(roundsStats(live.mine.scores)))) return;
   } else {
     if (!confirm(`Finish this round and save it to your profile?\n${summary(total(card, scores))}`)) return;
-    online.keep({ date: Date.now(), course: course.id, tees: myTees, scores, handicap: myIndex(), stats: roundsStats(scores) }); // kept first, so a failure can't lose the scores
+    online.keep({ date: Date.now(), course: course.id, tees: myTees, scores, handicap: myIndex(), stats: roundsStats(scores), hidden: hiding() }); // kept first, so a failure can't lose the scores
     clearRound();
     localStorage.removeItem("stats");
     online.sync();

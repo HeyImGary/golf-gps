@@ -64,7 +64,7 @@ async function send() {
     write("rounds", rounds);
     check(await client.from("rounds").upsert(
       rounds.map(r => ({ id: r.id, played_at: new Date(r.date).toISOString(), course: r.course ?? "west-end", tees: r.tees, scores: r.scores,
-        handicap: r.handicap ?? null, stats: r.stats ?? {} })),
+        handicap: r.handicap ?? null, stats: r.stats ?? {}, hidden: r.hidden ?? false })),
       { onConflict: "id", ignoreDuplicates: true }));
   }
   for (const [key, edit] of Object.entries(read("edits", {}))) {
@@ -151,9 +151,15 @@ export async function hideRound(id, hidden) {
   check(await client.from("rounds").update({ hidden }).eq("id", id));
   write("cards", read("cards", []).map(c => c.id === id ? { ...c, hidden } : c));
 }
-export const friendRounds = async person => check(await client.rpc("friend_rounds", { person })).map(({ played_at, ...r }) => ({ ...r, date: Date.parse(played_at) }));
-export async function startGame(tees, scores, course) { check(await client.rpc("start_game", { tees, scores, course })); listed = { at: 0 }; await sync(); }
-export async function joinGame(code, tees, scores, course) { check(await client.rpc("join_game", { code, tees, scores, course })); listed = { at: 0 }; await sync(); }
+const dated = ({ played_at, ...r }) => ({ ...r, date: Date.parse(played_at) });
+export const friendRounds = async person => check(await client.rpc("friend_rounds", { person })).map(dated);
+// { playing, rounds }: what friends are playing now, and their newest finished rounds
+export async function friendsFeed() {
+  const { playing, rounds } = check(await client.rpc("friends_feed"));
+  return { playing: playing.map(dated), rounds: rounds.map(dated) };
+}
+export async function startGame(tees, scores, course, hidden) { check(await client.rpc("start_game", { tees, scores, course, hidden })); listed = { at: 0 }; await sync(); }
+export async function joinGame(code, tees, scores, course, hidden) { check(await client.rpc("join_game", { code, tees, scores, course, hidden })); listed = { at: 0 }; await sync(); }
 export async function setTees(tees) { check(await client.from("rounds").update({ tees }).eq("id", live().mine.id)); await sync(); }
 export async function finishGame(stats) {
   if (!await sync() || Object.keys(read("edits", {})).length) throw Error("Scores not sent yet");
