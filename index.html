@@ -141,16 +141,16 @@ select, input { font: inherit; font-size: 16px; color: inherit; min-height: 44px
 #setHome svg { display: inline; width: 16px; height: 16px; margin: 0 6px 0 0; vertical-align: -3px; }
 .page #setHome[aria-pressed=true] { background: #fff; color: var(--green); }
 #pick > * + * { margin-top: 12px; }
-#tees, #facts, #roundFacts, #ends { display: flex; justify-content: space-around; text-align: center; }
+#tees, #roundFacts, #ends { display: flex; justify-content: space-around; text-align: center; }
 #ends { border-top: 1px solid var(--line); padding-top: 6px; }
 #ends[hidden] { display: none; }
 .page #tees button { width: 72px; padding: 0; background: none; color: inherit; font-size: 14px; font-weight: 400; }
 .page #tees button[aria-pressed=true] { font-weight: 700; }
-#tees i { display: block; width: 48px; height: 48px; margin: 0 auto 4px; padding: 4px; border: 3px solid transparent; border-radius: 50%; }
+#tees i { display: block; width: 38px; height: 38px; margin: 0 auto 4px; padding: 4px; border: 3px solid transparent; border-radius: 50%; }
 #tees [aria-pressed=true] i { border-color: var(--green); }
 #tees i::before { content: ""; display: block; height: 100%; border: 1px solid rgb(0 0 0 / .35); border-radius: 50%; background: var(--paint); }
-:is(#facts, #roundFacts) > span { flex: 1; color: var(--soft); font-size: 14px; }
-:is(#facts, #roundFacts) b { display: block; white-space: nowrap; font-size: 24px; line-height: 1.15; color: var(--ink); }
+#roundFacts > span { flex: 1; color: var(--soft); font-size: 14px; }
+#roundFacts b { display: block; white-space: nowrap; font-size: 24px; line-height: 1.15; color: var(--ink); }
 .page #friends { width: 100%; background: none; }
 #now h2 { font-size: 20px; }
 #invite, #change { width: 100%; }
@@ -165,11 +165,18 @@ select, input { font: inherit; font-size: 16px; color: inherit; min-height: 44px
 #nowPhoto { position: absolute; z-index: -1; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 #now:not(.photo) #nowPhoto, .photo #nowTotal { display: none; }
 .photo #nowScore { color: inherit; font-size: 14px; }
+#nine { display: flex; background: var(--tint); border-radius: 10px; }
+.page #nine button { flex: 1; padding: 0; font-size: 14px; font-weight: 500; }
+.page #nine [aria-pressed=true] { background: var(--green); color: #fff; font-weight: 600; }
 #plan { border-top: 1px solid var(--line); padding-top: 12px; }
-#outlook { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; font-size: 14px; }
+#outlook { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; font-size: 14px; }
+#outlook::-webkit-details-marker { display: none; }
+#plan[open] #outlook { margin-bottom: 12px; }
 #verdict b { display: block; font-size: 18px; line-height: 1.25; }
-#temp { display: flex; align-items: center; gap: 6px; font-size: 28px; font-weight: 700; line-height: 1; }
-#temp svg { width: 32px; height: 32px; margin: 0; }
+#temp { display: flex; align-items: center; gap: 6px; font-size: 22px; font-weight: 700; line-height: 1; }
+#temp::after { content: ""; width: 8px; height: 8px; margin: -4px 4px 0 6px; border: solid var(--soft); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+[open] > #outlook #temp::after { margin-top: 6px; transform: rotate(225deg); }
+#temp svg { width: 26px; height: 26px; margin: 0; }
 #tee { display: flex; margin: 8px -10px 0; overflow-x: auto; }
 .page #tee button { flex: 1 0 38px; max-width: 64px; min-width: 38px; height: 88px; padding: 0; border-radius: 0; background: none; color: inherit; font-size: 14px; }
 .page #tee .out { background: #cfe4da; }
@@ -328,16 +335,14 @@ tr.sub td { font-weight: 700; background: var(--tint); }
   <div id="pick" hidden>
     <button id="setHome"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 12h3v9h5v-6h4v6h5v-9h3z"/></svg><span></span></button>
     <div id="tees" role="group" aria-label="Tees"></div>
-    <div id="nine" class="answers" role="group" aria-label="Holes"><button data-nine="">18 holes</button><button data-nine="front">Front 9</button><button data-nine="back">Back 9</button></div>
-    <div id="facts" aria-live="polite"></div>
-    <p id="nineSay" class="soft">9-hole rounds are saved, but don't count towards your handicap.</p>
+    <div id="nine" role="group" aria-label="Holes"><button data-nine="">18 holes</button><button data-nine="front">Front 9</button><button data-nine="back">Back 9</button></div>
     <p id="noIndex" class="soft">Type your handicap in on Profile to see your shots.</p>
-    <div id="plan" hidden>
-      <div id="outlook"><p id="verdict" aria-live="polite"></p><p id="temp"></p></div>
+    <details id="plan" hidden>
+      <summary id="outlook"><span id="verdict" aria-live="polite"></span><span id="temp"></span></summary>
       <b id="teeTitle"></b>
       <div id="tee" role="group" aria-labelledby="teeTitle"></div>
       <div id="roundFacts"></div>
-    </div>
+    </details>
     <button id="play" class="go"></button>
     <button id="friends"></button>
   </div>
@@ -860,11 +865,12 @@ function drawWeather() {
   $("forecastAge").textContent = day && now - forecast.got > 3600e3 ? `, from ${new Date(forecast.got).toLocaleDateString("en-GB", { weekday: "short" })} ${clock(forecast.got)}` : "";
   if (!plan) return;
   $("temp").innerHTML = degrees(chosen) + skyIcon(sky(chosen));
+  const tomorrow = new Date(day.set).getDate() === new Date(now).getDate() ? "" : " tomorrow";
   const { wet, maybe, late } = plan, about = p => p.hole ? "from about hole " + p.hole : "from the start", rain = wet ? `${wet.sky} ${about(wet)}` : "";
   const text = late ? `It gets dark at about hole ${plan.darkHole}.${rain && " " + rain + "."}`
     : `${maybe ? `${maybe.rain}% chance of rain ${about(maybe)}. ` : ""}Done by about ${clock(Math.round(plan.end / 1800e3) * 1800e3)}.`;
-  $("verdict").innerHTML = `<b>${late ? `Too late for ${nine ? 9 : 18} holes` : rain || (maybe ? "Mostly dry" : "Dry all the way round")}</b>${text}`;
-  $("teeTitle").textContent = "Tap when you’ll tee off" + (new Date(day.set).getDate() === new Date(now).getDate() ? "" : " tomorrow");
+  $("verdict").innerHTML = `<b>${late ? `Too late for ${nine ? 9 : 18} holes` : rain || (maybe ? "Mostly dry" : "Dry all the way round")}</b>Tee off ${clock(Math.max(chosen.t, now))}${tomorrow}. ${text}`;
+  $("teeTitle").textContent = "Tap when you’ll tee off" + tomorrow;
   const list = hours.map(h => `<button data-t="${h.t}" aria-label="${clock(h.t)}, ${degrees(h)}, ${sky(h)}"><span>${clock(h.t)}</span>${skyIcon(sky(h))}${degrees(h)}</button>`).join("");
   if ($("tee").dataset.list !== list) { $("tee").innerHTML = list; $("tee").dataset.list = list; } // only when it's changed, so it stays where you slid it
   for (const b of $("tee").children) {
@@ -881,26 +887,22 @@ function drawCourses(index, locked, playing) {
   const home = homeCourse();
   for (const c of Object.values(courses)) {
     const box = document.querySelector(`[data-course="${c.id}"]`), on = c === course && !none, tees = teesAt(c.id);
-    const yds = c.cards[tees].reduce((sum, h) => sum + h.yards, 0).toLocaleString("en-GB");
-    const shots = index === null ? null : courseHandicap(index, c, tees), shotsName = Math.abs(shots) === 1 ? "shot" : "shots";
+    const holes = part(c.cards[tees], on ? nine : null), sum = f => holes.reduce((all, h) => all + f(h), 0), yds = sum(h => h.yards).toLocaleString("en-GB");
+    const all = index === null ? null : courseHandicap(index, c, tees), shots = all === null ? null : sum(h => shotsOn(h, all));
+    const own = shots === null ? "" : `, ${shots < 0 ? "−" : ""}${Math.abs(shots)} ${Math.abs(shots) === 1 ? "shot" : "shots"}`;
     box.classList.toggle("on", on);
     const top = box.querySelector("button");
     top.disabled = !!locked;
     top.setAttribute("aria-expanded", on);
-    box.querySelector("[data-line]").textContent = on ? "Pick your tees"
-      : `${c.id === home ? "Home course. " : ""}${tees} tees, ${yds} yards${shots === null ? "" : `, ${shots < 0 ? "−" : ""}${Math.abs(shots)} ${shotsName}`}`;
+    box.querySelector("[data-line]").textContent = on ? `${yds} yards, par ${sum(h => h.par)}${own}` : `${c.id === home ? "Home course. " : ""}${tees} tees, ${yds} yards${own}`;
     if (!on) continue;
     if ($("pick").parentNode !== box) box.append($("pick"));
-    const holes = part(c.cards[tees], nine), sum = f => holes.reduce((all, h) => all + f(h), 0), own = shots === null ? null : sum(h => shotsOn(h, shots));
-    $("facts").innerHTML = [[sum(h => h.yards).toLocaleString("en-GB"), "yards"], [sum(h => h.par), "par"], [own === null ? "–" : own < 0 ? "−" + -own : own, (Math.abs(own) === 1 ? "shot" : "shots") + " for you"]]
-      .map(([value, name]) => `<span><b>${value}</b>${name}</span>`).join("");
   }
   for (const b of $("tees").children) b.setAttribute("aria-pressed", b.dataset.tees === myTees);
   for (const b of $("nine").children) {
     b.setAttribute("aria-pressed", b.dataset.nine === (nine ?? ""));
     b.disabled = !!b.dataset.nine && !fitNine(b.dataset.nine, roundScores()); // it would hide holes with a score
   }
-  $("nineSay").hidden = !nine;
   $("noIndex").hidden = index !== null;
   $("play").textContent = playing ? "Continue round" : "Play";
   $("friends").hidden = !!playing;
