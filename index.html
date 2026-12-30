@@ -332,6 +332,13 @@ tr.sub td { font-weight: 700; background: var(--tint); }
   <div class="scroll"><table id="rows"></table></div>
   <button class="go" data-do="finish">Finish and save round</button>
 </dialog>
+<dialog id="fix" aria-labelledby="fixTitle">
+  <form method="dialog"><h2 id="fixTitle"></h2><button class="plain">Done</button></form>
+  <p id="fixSum" class="soft"></p>
+  <div id="fixTees" class="answers" role="group" aria-label="Tees"></div>
+  <p><small>Tap a score to change it.</small></p>
+  <div class="scroll"><table id="fixRows"></table></div>
+</dialog>
 <dialog id="enter" aria-labelledby="enterTitle">
   <form method="dialog"><h2 id="enterTitle"></h2><button class="plain">Close</button></form>
   <p id="enterPar" class="soft"></p>
@@ -499,7 +506,7 @@ import * as online from "./online.js";
 import { COURSES } from "./courses.js";
 import { part, fitNine, shotsOn, mostOn, scoreName, total, toParText, courseHandicap, points, handicaps, roundStats, fitDetails } from "./score.js";
 import { teeTimes, sky, roundWeather, windNow } from "./weather.js";
-import { toXY, fromXY, yards, greenYards, middleOf, nearestHole, yardsToLine, bearing, halfway, heightAt, playsLike, suggestClub } from "./geo.js";
+import { toXY, fromXY, yards, greenYards, middleOf, nearestHole, yardsToLine, bearing, halfway, heightAt, playsLike, suggestClub, steady } from "./geo.js";
 const esc = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt()};`);
 const first = name => name.split(" ")[0];
 const $ = id => document.getElementById(id);
@@ -553,6 +560,7 @@ const mark = () => { const m = saved("mark", null); return m && Date.now() - m.a
 let looking = null, before = null;
 const isAt = (pt, c) => yardsToLine(pt, nearestHole(pt, c.holes).line) < 400;
 const atCourse = () => !looking && me && isAt(me.pt, course);
+const onHole = () => atCourse() && yardsToLine(me.pt, hole.line) < 80; // playing the hole on show, not just looking ahead to it
 
 // The course that's ready when you open the app, kept with your account. Another one you pick lasts until your round ends or you open the app again.
 const homeCourse = () => courses[online.notes().home]?.id;
@@ -618,11 +626,22 @@ function startMap() {
   draw();
 }
 
+// Within 160 yards of the green the photo shows just you and the green, not the whole hole.
+let framed = null; // how far off you were when it last closed in, or null for the whole hole
+const closeness = () => onHole() ? Math.max(40, yards(me.pt, middleOf(hole.green))) : Infinity;
+// Moves the photo only when you're a good bit nearer or further, so it doesn't shift with every step.
+function closeIn() {
+  const d = closeness();
+  if (framed ? d < framed * 0.7 || d > framed * 1.4 : d <= 160) frame();
+}
 // Turn and zoom the photo so the hole plays up the screen, clear of the panels.
 function frame() {
-  heading = bearing(hole.line[0], middleOf(hole.green));
+  const d = closeness();
+  framed = d <= 160 ? d : null;
+  const { green } = hole, line = framed ? [me.pt] : hole.line, tee = line[0];
+  heading = bearing(tee, middleOf(green));
   if (!map) return;
-  const { line, green } = hole, tee = line[0], [ex, ey] = toXY(middleOf(green), tee), len = Math.hypot(ex, ey);
+  const [ex, ey] = toXY(middleOf(green), tee), len = Math.hypot(ex, ey);
   const box = [...line, ...green].map(p => { const [x, y] = toXY(p, tee); return [(x * ey - y * ex) / len, (x * ex + y * ey) / len]; });
   const us = box.map(p => p[0]), vs = box.map(p => p[1]), side = 84, top = 100, bottom = live ? 200 : 150;
   const u1 = Math.min(...us), u2 = Math.max(...us), v1 = Math.min(...vs), v2 = Math.max(...vs);
@@ -724,7 +743,7 @@ function drawMap(from, end, d) {
     marks.line?.setMap(null);
     marks.line = new google.maps.Polyline({ map, path: path.map(ll), strokeColor: "#fff", strokeWeight: 2, clickable: false });
   }
-  put(marks.tee, tee);
+  put(marks.tee, onHole() ? null : tee);
   put(marks.end, end);
   put(marks.me, atCourse() ? me.pt : null);
   put(marks.target, spot);
@@ -756,12 +775,18 @@ function setScore(step) {
 }
 // What a player puts down for picking up on a hole, from their own handicap.
 function pickedUpScore(p, n) {
-  const index = (live ? p.handicap : myIndex()) ?? null;
-  return mostOn(course.cards[p.tees][n - 1], index === null ? null : courseHandicap(index, course, p.tees));
+  const index = (p.id ? p.handicap : myIndex()) ?? null, at = courses[p.course] ?? course;
+  return mostOn(at.cards[p.tees][n - 1], index === null ? null : courseHandicap(index, at, p.tees));
 }
 $("blob").onclick = () => putScore(player(), hole.n, pickedUpScore(player(), hole.n));
 // Anyone in a shared round can change anyone's score, until that player finishes. 0 clears it.
 function putScore(p, n, next) {
+  if (fixing && p.id === fixing) {
+    const scores = { ...p.scores }, stats = { ...p.stats };
+    if (next > 0) scores[n] = next; else delete scores[n];
+    if (stats[n]) if (next > 0) stats[n] = fitDetails(stats[n], next); else delete stats[n];
+    return fixRound({ scores, stats });
+  }
   if (p.finished) return alert(`${first(p.name)} has finished, so that card can't be changed.`);
   if (live) return online.setScore(p.id, n, next || null), refresh();
   if (next > 0) scores[n] = next; else delete scores[n];
@@ -900,9 +925,10 @@ $("more").onclick = () => setScore(1);
 const summary = t => `${t.strokes} strokes, ${toParText(t.toPar)}${t.toPar ? "" : " par"}, ${t.holes} ${t.holes === 1 ? "hole" : "holes"}`;
 // A score you can tap to change. id is the card it's on, in a shared round.
 const setButton = (n, score, id = "", name = "") => `<button class="set" data-set="${n}" data-card="${id}" aria-label="${name && esc(name) + ", "}hole ${n}, ${score ?? "no score"}. Change">${score ?? "–"}</button>`;
-function table(card, scores, links, nine) {
+// links is for the round you're playing. id is a past round you're putting right.
+function table(card, scores, links, nine, id) {
   const row = h => `<tr><td>${links ? `<button data-hole="${h.hole}" aria-label="Go to hole ${h.hole}">${h.hole}</button>` : h.hole}</td>
-    <td>${h.par}</td><td>${h.si}</td><td>${h.yards}</td><td>${links ? setButton(h.hole, scores[h.hole]) : scores[h.hole] ?? "–"}</td><td>${scores[h.hole] ? toParText(scores[h.hole] - h.par) : ""}</td></tr>`;
+    <td>${h.par}</td><td>${h.si}</td><td>${h.yards}</td><td>${links || id ? setButton(h.hole, scores[h.hole], id) : scores[h.hole] ?? "–"}</td><td>${scores[h.hole] ? toParText(scores[h.hole] - h.par) : ""}</td></tr>`;
   const half = (name, holes) => { const t = total(holes, scores), add = k => holes.reduce((a, h) => a + h[k], 0);
     return holes.map(row).join("") + `<tr class="sub"><td>${name}</td><td>${add("par")}</td><td></td><td>${add("yards")}</td>
       <td>${t.strokes || "–"}</td><td>${t.holes ? toParText(t.toPar) : ""}</td></tr>`; };
@@ -911,9 +937,7 @@ function table(card, scores, links, nine) {
 }
 // Everyone's scores side by side. Your own par and SI, as others may be on different tees.
 function groupTable(group, links, nine) {
-  const names = Object.fromEntries(group.map(q => [q.user_id, first(q.name)]));
-  const cell = (q, n) => { const by = q.entered[n]?.by; // say who typed it, if it wasn't the player
-    return `<td>${links && !q.finished ? setButton(n, q.scores[n], q.id, first(q.name)) : q.scores[n] ?? "–"}${q.scores[n] && by !== q.user_id && names[by] ? `<small>by ${esc(names[by])}</small>` : ""}</td>`; };
+  const cell = (q, n) => `<td>${links && !q.finished ? setButton(n, q.scores[n], q.id, first(q.name)) : q.scores[n] ?? "–"}</td>`;
   const sub = (name, from, to) => `<tr class="sub"><td>${name}</td><td></td><td></td>${group.map(q => { const t = total(cardOf(q).slice(from, to), q.scores);
     return `<td>${t.holes ? `${t.strokes} <small>${toParText(t.toPar)}</small>` : "–"}</td>`; }).join("")}</tr>`;
   const half = (name, from) => cardOf(group[0]).slice(from, from + 9).map(h => `<tr><td>${links ? `<button data-hole="${h.hole}" aria-label="Go to hole ${h.hole}">${h.hole}</button>` : h.hole}</td>
@@ -1073,7 +1097,7 @@ function drawPast() {
     <summary><span><b>${new Date(r.date).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}</b>
       <small>${[courses[r.course].name, r.tees + " tees", r.others.length && "with " + r.others.map(q => esc(first(q.name))).join(", "), r.waiting && "only on this phone"].filter(Boolean).join(" · ")}</small>${unseen(r) ? `<span class="badge">${EYE_OFF}Hidden</span>` : ""}</span>
       <span><b>${t.strokes} (${toParText(t.toPar)})</b><small>${[t.holes < 18 && `${t.holes} ${t.holes === 1 ? "hole" : "holes"}`, withShots(r, r.handicap ?? before.get(r) ?? null)].filter(Boolean).join(" · ")}</small></span></summary>
-    <div class="scroll"><table>${r.others.length ? groupTable([r, ...r.others], false, half(r)) : table(cardOf(r), r.scores, false, half(r))}</table></div><div class="does">${r.waiting ? "" : allHidden ? "<small>All your rounds are hidden. You can change that in My friends.</small>" : `<button data-hide="${r.id}">${r.hidden ? EYE + "Show" : EYE_OFF + "Hide"}</button>`}<button class="delete" data-remove="${r.id}">${BIN}Delete</button></div></details>`; }).join("") || "<p class=\"soft\">No rounds yet.</p>";
+    <div class="scroll"><table>${r.others.length ? groupTable([r, ...r.others], false, half(r)) : table(cardOf(r), r.scores, false, half(r))}</table></div><div class="does"><button data-fix="${r.id}">Edit</button>${r.waiting ? "" : allHidden ? "<small>All your rounds are hidden. You can change that in My friends.</small>" : `<button data-hide="${r.id}">${r.hidden ? EYE + "Show" : EYE_OFF + "Hide"}</button>`}<button class="delete" data-remove="${r.id}">${BIN}Delete</button></div></details>`; }).join("") || "<p class=\"soft\">No rounds yet.</p>";
 }
 // 7 iron shows as 7i, 3 wood as 3w, Pitching wedge as PW. Clubs are saved under their full names.
 const short = name => name.replace(/^(\w)\w* wedge$/, "$1W").replace(/ ([whi])(ood|ybrid|ron)$/, "$1");
@@ -1431,7 +1455,30 @@ $("together").onclick = $("invite").onclick = async e => {
     share(`Join my round on Between Clubs. Code: ${live.code}`, `?join=${live.code}${nine ? "&nine=" + nine : ""}`);
   }
 };
+// Putting right a past round of yours: its tees and scores.
+let fixing = null; // its id
+const roundToFix = () => fixing && online.pastRounds().find(r => r.id === fixing);
+function drawFix() {
+  const r = roundToFix();
+  if (!r) return $("fix").close();
+  const card = cardOf(r);
+  $("fixTitle").textContent = "Edit " + new Date(r.date).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+  $("fixSum").textContent = `${courses[r.course].name}. ${summary(total(card, r.scores))}`;
+  $("fixTees").innerHTML = Object.keys(courses[r.course].cards).map(t => `<button data-tees="${t}" aria-pressed="${t === r.tees}">${t}</button>`).join("");
+  $("fixRows").innerHTML = table(card, r.scores, false, null, r.id);
+}
+async function fixRound(change) {
+  $("fix").inert = true; // one change at a time
+  await tryIt(() => online.editRound(fixing, change));
+  $("fix").inert = false;
+  refresh(); // your handicap and stats may change too
+  if (fixing) drawFix();
+}
+$("fix").onclose = () => { fixing = null; };
+$("fixTees").onclick = e => { const { tees } = e.target.dataset; if (tees && tees !== roundToFix()?.tees) fixRound({ tees }); };
+$("fixRows").onclick = e => { const { set, card: id } = e.target.dataset; if (set) enterScore(+set, id); };
 $("past").onclick = async e => {
+  if (e.target.dataset.fix) { fixing = e.target.dataset.fix; drawFix(); return $("fix").showModal(); }
   const hide = online.pastRounds().find(r => r.id === e.target.dataset.hide);
   if (hide) { await tryIt(() => online.hideRound(hide.id, !hide.hidden)); return drawPast(); }
   const round = online.pastRounds().find(r => r.id === e.target.dataset.remove);
@@ -1492,13 +1539,13 @@ $("rows").onclick = e => {
 };
 // The number pad for one score on the card. Looks the player up again when you tap, as their card may have changed meanwhile.
 let entering = null;
-const whose = id => live ? live.cards.find(q => q.id === id) : player();
+const whose = id => fixing ? roundToFix() : live ? live.cards.find(q => q.id === id) : player();
 function enterScore(n, id) {
   const p = whose(id);
   if (!p) return;
-  const now = p.scores[n], { par } = course.cards[p.tees][n - 1], most = pickedUpScore(p, n);
+  const now = p.scores[n], { par } = (courses[p.course] ?? course).cards[p.tees][n - 1], most = pickedUpScore(p, n);
   entering = { n, id };
-  $("enterTitle").textContent = (live ? (p === live.mine ? "You" : first(p.name)) + ", hole " : "Hole ") + n;
+  $("enterTitle").textContent = (live && !fixing ? (p === live.mine ? "You" : first(p.name)) + ", hole " : "Hole ") + n;
   $("enterPar").textContent = "Par " + par;
   $("pad").innerHTML = Array.from({ length: 11 }, (_, i) => `<button data-n="${i + 1}" aria-pressed="${i + 1 === now}">${i + 1} <small>${scoreName(i + 1, par)}</small></button>`).join("")
     + `<button id="other" aria-pressed="${now > 11}">${now > 11 ? now : "Other"} <small>Type it in</small></button>`;
@@ -1560,9 +1607,10 @@ function openCourse() {
 }
 function startGps() {
   navigator.geolocation.watchPosition(p => {
-    me = { pt: [p.coords.latitude, p.coords.longitude], acc: p.coords.accuracy * 1.09361 };
+    const { latitude, longitude, accuracy, speed } = p.coords, acc = accuracy * 1.09361;
+    me = { ...steady(me, { pt: [latitude, longitude], acc, speed: speed === null ? null : speed * 1.09361, at: p.timestamp }), acc };
     // Pick the hole once only, so it doesn't jump when you hit into the next fairway.
-    if (!found && atCourse()) show(holeHere()); else draw();
+    if (!found && atCourse()) show(holeHere()); else { closeIn(); draw(); }
   }, e => {
     me = null; // never show yards from an old position
     gpsMsg = e.code === 1 ? "Location is turned off for this page." : "GPS signal lost.";

@@ -153,6 +153,14 @@ export async function hideRound(id, hidden) {
   check(await client.from("rounds").update({ hidden }).eq("id", id));
   write("cards", read("cards", []).map(c => c.id === id ? { ...c, hidden } : c));
 }
+// Puts right a finished round of yours. change is { tees } or { scores, stats }.
+export async function editRound(id, change) {
+  await sync(); // a round still on this phone may be on its way
+  const fix = list => list.map(r => r.id === id ? { ...r, ...change } : r);
+  if (waiting().some(r => r.id === id)) return write("rounds", fix(waiting()));
+  check(await client.from("rounds").update(change).eq("id", id));
+  write("cards", fix(read("cards", [])));
+}
 const dated = ({ played_at, ...r }) => ({ ...r, date: Date.parse(played_at) });
 export const friendRounds = async person => check(await client.rpc("friend_rounds", { person })).map(dated);
 // { playing, rounds }: what friends are playing now, and their newest finished rounds

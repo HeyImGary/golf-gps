@@ -1,7 +1,7 @@
 // Run: node test.mjs
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { greenYards, middleOf, nearestHole, bearing, halfway, heightAt, playsLike, suggestClub, yards } from "./geo.js";
+import { greenYards, middleOf, nearestHole, bearing, halfway, heightAt, playsLike, suggestClub, yards, steady } from "./geo.js";
 const near = (a, b, tol) => assert.ok(Math.abs(a - b) < tol, `${a} is not close to ${b}`);
 import { mostOn, scoreName, total, toParText, courseHandicap, shotsOn, points, handicaps, roundStats, fitDetails, part, fitNine } from "./score.js";
 import { teeTimes, sky, roundWeather, windNow } from "./weather.js";
@@ -17,6 +17,14 @@ assert.equal(g.onGreen, false);
 assert.equal(greenYards([lat + 95 * y, 0], sq).onGreen, true);
 near(yards([lat, 0], middleOf(sq)), 100, 0.1);
 near(yards([53, -1.9], [54, -1.9]), 121740, 10);
+
+// GPS that jumps 4 yards either side of you settles, keeps up with a walk, and never trails after a gap or a big move.
+const walk = (from, speed, n, start = 0) => { let s = from; for (let i = 1; i <= n; i++) s = steady(s, { pt: [lat + (start + speed * i + (i % 2 ? 4 : -4)) * y, 0], acc: 5, speed, at: (s?.at ?? 0) + 1000 }); return s; };
+const still = walk(null, 0, 30), off = p => (p[0] - lat) / y;
+near(off(still.pt), 0, 1);
+near(off(walk(still, 1.5, 30).pt), 45, 4);
+near(off(steady(still, { pt: [lat + 9 * y, 0], acc: 5, speed: 0, at: still.at + 60e3 }).pt), 9, 0.01);
+near(off(steady(still, { pt: [lat + 40 * y, 0], acc: 5, speed: 0, at: still.at + 1000 }).pt), 40, 0.01);
 
 // Hitting north. Wind "from" is where it blows from, as in a weather forecast.
 near(bearing([lat, 0], [lat + 1, 0]), 0, 0.01); near(bearing([lat, 0], [lat, 1]), 90, 0.01);
@@ -243,6 +251,9 @@ online.keep({ date: 1, course: "outlane", tees: "White", scores: { 1: 4 } }); co
 await online.sync(); assert.deepEqual([said(), online.waiting().length], ["all", 0]); // a round sent from this phone has to be seen online
 const now = Date.now; Date.now = () => now() + 301e3; await online.sync(); assert.equal(said(), "all"); Date.now = now;
 await online.hideRound("mine", true); assert.equal(online.pastRounds().find(r => r.id === "mine").hidden, true); said();
+await online.editRound("mine", { tees: "Yellow" }); assert.equal(online.pastRounds().find(r => r.id === "mine").tees, "Yellow");
+fail = true; online.keep({ id: "here", date: 2, course: "outlane", tees: "White", scores: { 1: 4 } }); await online.editRound("here", { scores: { 1: 5 } }); // no signal, so it's changed on the phone
+assert.deepEqual(online.waiting().map(r => r.scores), [{ 1: 5 }]); await assert.rejects(online.editRound("mine", { tees: "Red" })); fail = false; store.rounds = "[]"; said();
 await online.signOut(); assert.equal(online.friends(), null); await online.sync(); assert.equal(said(), "all"); // signed back in
 console.warn = warn;
 

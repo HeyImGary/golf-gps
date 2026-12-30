@@ -4,6 +4,15 @@ export const toXY = ([lat, lon], o) => [(lon - o[1]) * K * Math.cos(o[0] * Math.
 export const fromXY = ([x, y], o) => [o[0] + y / K, o[1] + x / (K * Math.cos(o[0] * Math.PI / 180))];
 export const yards = (a, b) => Math.hypot(...toXY(b, a));
 
+// Settles a jumpy GPS. Blends each new fix { pt, acc, speed, at } (yards, yards a second, ms) into the last answer: a little when you stand still, more as you move.
+// Starts afresh after a gap, or when the fix is clearly somewhere else, so it can't trail behind you.
+export function steady(last, { pt, acc, speed, at }) {
+  const noise = Math.max(acc, 1) ** 2, gap = last && (at - last.at) / 1000;
+  if (!last || gap > 10 || yards(last.pt, pt) > 2 * acc + 5) return { pt, at, unsure: noise };
+  const unsure = last.unsure + Math.max(gap, 0) * ((2 * (speed ?? 0.5)) ** 2 + 0.25), trust = unsure / (unsure + noise);
+  return { pt: last.pt.map((v, i) => v + (pt[i] - v) * trust), at, unsure: unsure * (1 - trust) };
+}
+
 function centroid(p) {
   let area = 0, x = 0, y = 0;
   for (let i = 0, j = p.length - 1; i < p.length; j = i++) {
