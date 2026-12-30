@@ -2,7 +2,7 @@
 const FILES = ["./", "log.js", "geo.js", "score.js", "online.js", "courses.js", "weather.js", "supabase.js", "course.json", "scorecard.json", "heights.json",
   "outlane-course.json", "outlane-scorecard.json", "outlane-heights.json",
   "willow-valley-course.json", "willow-valley-scorecard.json", "willow-valley-heights.json", "baildon-course.json", "baildon-scorecard.json", "baildon-heights.json",
-  "bradford-moor-course.json", "bradford-moor-scorecard.json", "bradford-moor-heights.json", "logo.svg", "favicon.png", "app-icon.png", "west-end.jpg", "outlane.jpg", "willow-valley.jpg", "baildon.jpg", "photo-key.txt"];
+  "bradford-moor-course.json", "bradford-moor-scorecard.json", "bradford-moor-heights.json", "logo.svg", "favicon.png", "app-icon.png", "manifest.json", "app-icon-192.png", "app-icon-512.png", "west-end.jpg", "outlane.jpg", "willow-valley.jpg", "baildon.jpg", "photo-key.txt"];
 // All or nothing: a mix of old and new files doesn't run. GitHub dates every file in a release the same, but for a while after one it can
 // still hand out some old files. Then the saved copy stays, and it tries again next time. A local copy's files all have their own dates.
 const local = ["127.0.0.1", "localhost"].includes(self.location.hostname);
