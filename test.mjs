@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { greenYards, middleOf, nearestHole, bearing, halfway, heightAt, playsLike, suggestClub, yards, steady } from "./geo.js";
 const near = (a, b, tol) => assert.ok(Math.abs(a - b) < tol, `${a} is not close to ${b}`);
-import { mostOn, scoreName, total, toParText, courseHandicap, shotsOn, points, handicaps, roundStats, fitDetails, part, fitNine } from "./score.js";
+import { mostOn, scoreMark, scoreName, total, toParText, courseHandicap, shotsOn, points, handicaps, roundStats, fitDetails, part, fitNine } from "./score.js";
 import { teeTimes, sky, roundWeather, windNow } from "./weather.js";
 import { COURSES } from "./courses.js";
 const read = f => JSON.parse(readFileSync(new URL(f, import.meta.url)));
@@ -269,6 +269,8 @@ answer = 503; await sendLogs(); assert.equal(logs().length, 2); posts.length = 0
 answer = 201; await sendLogs(); assert.deepEqual([logs().length, posts.length], [0, 2]);
 log("action", { message: "m".repeat(900), code: "42501" }); await sendLogs(); assert.equal(posts[2].message.length, 500);
 log("start", undefined); assert.equal(store.phone, posts[0].phone);
+
+assert.deepEqual([1, 2, 3, 4, 5, 6, 9].map(n => scoreMark(n, 4)), ["circle two", "circle two", "circle", "", "square", "square two", "square two"]);
 
 // The icons on the photo are nothing without their styles.
 const page = readFileSync(new URL("./index.html", import.meta.url), "utf8"), css = page.slice(0, page.indexOf("</style>"));

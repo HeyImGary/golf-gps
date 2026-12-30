@@ -260,6 +260,17 @@ th { font-size: 12px; font-weight: 500; color: var(--soft); }
 td, th { border-bottom: 1px solid var(--line); padding: 2px; height: 34px; }
 dialog td button { width: 100%; min-height: 40px; padding: 0; background: none; }
 dialog td .set { background: var(--tint); font-weight: 600; }
+.mark { display: inline-grid; place-items: center; min-width: 24px; height: 24px; padding: 0 3px; border: 1.5px solid transparent; }
+.mark.circle, .mark.square { border-color: currentColor; }
+.mark.circle { border-radius: 50%; }
+.mark.two { outline: 1.5px solid currentColor; outline-offset: 1.5px; }
+.withPts { position: relative; }
+.pts { pointer-events: none; position: absolute; right: 4px; bottom: 3px; font-size: 11px; font-weight: 600; line-height: 1; color: #b3440f; }
+caption .pts { position: static; margin: 0 6px 0 3px; }
+.mark.blob { border-color: #000; outline-color: #000; background: #000; color: #fff; }
+caption { caption-side: bottom; padding-top: 12px; text-align: left; font-size: 13px; line-height: 2.3; color: var(--soft); }
+caption span { white-space: nowrap; margin-right: 12px; }
+caption .mark { min-width: 18px; height: 18px; margin: 0 6px 0 3px; }
 #pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 12px 0 8px; }
 #pad button { min-height: 62px; padding: 6px 2px; font-size: 18px; font-weight: 600; line-height: 1.2; align-content: start; }
 #pad[hidden], #typeForm[hidden] { display: none; }
@@ -513,7 +524,7 @@ addEventListener("error", e => { if (/SyntaxError/.test(e.message + e.error)) me
 import { log } from "./log.js";
 import * as online from "./online.js";
 import { COURSES } from "./courses.js";
-import { part, fitNine, shotsOn, mostOn, scoreName, total, toParText, courseHandicap, points, handicaps, roundStats, fitDetails } from "./score.js";
+import { part, fitNine, shotsOn, mostOn, scoreMark, scoreName, total, toParText, courseHandicap, points, handicaps, roundStats, fitDetails } from "./score.js";
 import { teeTimes, sky, roundWeather, windNow } from "./weather.js";
 import { toXY, fromXY, yards, greenYards, middleOf, nearestHole, yardsToLine, bearing, halfway, heightAt, playsLike, suggestClub, steady } from "./geo.js";
 const esc = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt()};`);
@@ -933,21 +944,30 @@ $("less").onclick = () => setScore(-1);
 $("more").onclick = () => setScore(1);
 
 const summary = t => `${t.strokes} strokes, ${toParText(t.toPar)}${t.toPar ? "" : " par"}, ${t.holes} ${t.holes === 1 ? "hole" : "holes"}`;
+// A blob is a hole at the most it can count for, which is also what Picked up puts down. shots is null when we don't know the player's handicap.
+// shortcut: playing on to that score looks the same as picking up, save pick-ups with the round if anyone needs to tell them apart
+const isBlob = (h, score, shots) => score >= mostOn(h, shots);
+const holePoints = (h, score, shots) => score && shots !== null ? points([h], { [h.hole]: score }, shots) : null;
+const scoreSay = (h, score, shots) => [score, scoreName(score, h.par), isBlob(h, score, shots) && "blob", shots !== null && "points " + holePoints(h, score, shots)].filter(Boolean).join(", ");
+const marked = (h, score, shots) => score ? `<span class="mark ${isBlob(h, score, shots) ? "square two blob" : scoreMark(score, h.par)}" role="img" aria-label="${scoreSay(h, score, shots)}">${score}</span>` : "–";
+const marksKey = corner => `<caption>${[["circle two", "Eagle or better"], ["circle", "Birdie"], ["square", "Bogey"], ["square two", "Double or worse"], ["square two blob", "Blob or picked up"]].map(([mark, name]) => `<span><i class="mark ${mark}"></i>${name}</span>`).join(" ")} <span>No mark: par</span>${corner ? ' <span><b class="pts">2</b>Points</span>' : ""}</caption>`;
 // A score you can tap to change. id is the card it's on, in a shared round.
-const setButton = (n, score, id = "", name = "") => `<button class="set" data-set="${n}" data-card="${id}" aria-label="${name && esc(name) + ", "}hole ${n}, ${score ?? "no score"}. Change">${score ?? "–"}</button>`;
+const setButton = (h, score, shots, id = "", name = "") => `<button class="set" data-set="${h.hole}" data-card="${id}" aria-label="${name && esc(name) + ", "}hole ${h.hole}, ${score ? scoreSay(h, score, shots) : "no score"}. Change">${marked(h, score, shots)}</button>`;
 // links is for the round you're playing. id is a past round you're putting right.
-function table(card, scores, links, nine, id) {
+function table(r, links, nine, id) {
+  const card = cardOf(r), { scores } = r, shots = knownShots(r), pts = n => shots === null ? "" : `<td>${n ?? ""}</td>`; // no points without a handicap
   const row = h => `<tr><td>${links ? `<button data-hole="${h.hole}" aria-label="Go to hole ${h.hole}">${h.hole}</button>` : h.hole}</td>
-    <td>${h.par}</td><td>${h.si}</td><td>${h.yards}</td><td>${links || id ? setButton(h.hole, scores[h.hole], id) : scores[h.hole] ?? "–"}</td><td>${scores[h.hole] ? toParText(scores[h.hole] - h.par) : ""}</td></tr>`;
+    <td>${h.par}</td><td>${h.si}</td><td>${h.yards}</td><td>${links || id ? setButton(h, scores[h.hole], shots, id) : marked(h, scores[h.hole], shots)}</td><td>${scores[h.hole] ? toParText(scores[h.hole] - h.par) : ""}</td>${pts(holePoints(h, scores[h.hole], shots))}</tr>`;
   const half = (name, holes) => { const t = total(holes, scores), add = k => holes.reduce((a, h) => a + h[k], 0);
     return holes.map(row).join("") + `<tr class="sub"><td>${name}</td><td>${add("par")}</td><td></td><td>${add("yards")}</td>
-      <td>${t.strokes || "–"}</td><td>${t.holes ? toParText(t.toPar) : ""}</td></tr>`; };
-  return `<thead><tr><th>Hole</th><th>Par</th><th>SI</th><th>Yards</th><th>Score</th><th>+/−</th></tr></thead>
+      <td>${t.strokes || "–"}</td><td>${t.holes ? toParText(t.toPar) : ""}</td>${pts(t.holes ? points(holes, scores, shots) : null)}</tr>`; };
+  return marksKey(false) + `<thead><tr><th>Hole</th><th>Par</th><th>SI</th><th>Yards</th><th>Score</th><th>+/−</th>${shots === null ? "" : "<th>Points</th>"}</tr></thead>
     <tbody>${nine === "back" ? "" : half("Out", part(card, "front"))}${nine === "front" ? "" : half("In", part(card, "back"))}</tbody>`;
 }
 // Everyone's scores side by side. Your own par and SI, as others may be on different tees.
 function groupTable(group, links, nine) {
-  const cell = (q, n) => `<td>${links && !q.finished ? setButton(n, q.scores[n], q.id, first(q.name)) : q.scores[n] ?? "–"}</td>`;
+  const cell = (q, n) => { const h = cardOf(q)[n - 1], shots = knownShots(q), got = holePoints(h, q.scores[n], shots); // their own par, from their tees
+    return `<td class="withPts">${links && !q.finished ? setButton(h, q.scores[n], shots, q.id, first(q.name)) : marked(h, q.scores[n], shots)}${got === null ? "" : `<b class="pts" aria-hidden="true">${got}</b>`}</td>`; };
   const sub = (name, from, to) => `<tr class="sub"><td>${name}</td><td></td><td></td>${group.map(q => { const t = total(cardOf(q).slice(from, to), q.scores);
     return `<td>${t.holes ? `${t.strokes} <small>${toParText(t.toPar)}</small>` : "–"}</td>`; }).join("")}</tr>`;
   const half = (name, from) => cardOf(group[0]).slice(from, from + 9).map(h => `<tr><td>${links ? `<button data-hole="${h.hole}" aria-label="Go to hole ${h.hole}">${h.hole}</button>` : h.hole}</td>
@@ -955,9 +975,10 @@ function groupTable(group, links, nine) {
     + sub(name, from, from + 9);
   const extra = (name, f) => `<tr class="sub"><td>${name}</td><td></td><td></td>${group.map(q => `<td>${f(q) ?? "–"}</td>`).join("")}</tr>`;
   const net = q => { const t = total(cardOf(q), q.scores); return q.handicap != null && t.holes === 18 ? t.strokes - shotsFor(q) : null; };
-  return `<thead><tr><th>Hole</th><th>Par</th><th>SI</th>${group.map(q => `<th>${esc(first(q.name))}</th>`).join("")}</tr></thead><tbody>${nine === "back" ? "" : half("Out", 0)}${nine === "front" ? "" : half("In", 9)}${nine ? "" : sub("Total", 0, 18)}${group.some(q => net(q) !== null) ? extra("Net", net) : ""}${group.some(q => q.handicap != null) ? extra("Points", pointsFor) : ""}</tbody>`;
+  return marksKey(group.some(q => q.handicap != null)) + `<thead><tr><th>Hole</th><th>Par</th><th>SI</th>${group.map(q => `<th>${esc(first(q.name))}</th>`).join("")}</tr></thead><tbody>${nine === "back" ? "" : half("Out", 0)}${nine === "front" ? "" : half("In", 9)}${nine ? "" : sub("Total", 0, 18)}${group.some(q => net(q) !== null) ? extra("Net", net) : ""}${group.some(q => q.handicap != null) ? extra("Points", pointsFor) : ""}</tbody>`;
 }
 const shotsFor = q => courseHandicap(q.handicap, courses[q.course], q.tees);
+const knownShots = q => q.handicap == null ? null : shotsFor(q);
 const pointsFor = q => q.handicap == null ? null : points(cardOf(q), q.scores, shotsFor(q));
 // Who's winning: on points if everyone has a handicap, otherwise on strokes. 2 points a hole is level, so people on different holes compare fairly.
 const fair = () => live.cards.every(q => q.handicap != null);
@@ -1015,7 +1036,7 @@ function drawRound() {
   for (const b of document.querySelectorAll("[data-do=finish]")) b.disabled = !all.holes;
   $("ends").firstChild.hidden = !all.holes;
   drawCourses(index, locked, playing);
-  $("rows").innerHTML = live ? groupTable(live.cards, true, nine) : table(card, scores, true, nine);
+  $("rows").innerHTML = live ? groupTable(live.cards, true, nine) : table({ course: course.id, tees: myTees, scores, handicap: index }, true, nine);
 }
 const SKY = {
   Sunny: ["#c98a00", "M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10zM11 1h2v4h-2zM11 19h2v4h-2zM1 11h4v2H1zM19 11h4v2h-4zM4.2 5.6l1.4-1.4 2.1 2.1-1.4 1.4zM16.3 17.7l1.4-1.4 2.1 2.1-1.4 1.4zM18.4 4.2l1.4 1.4-2.1 2.1-1.4-1.4zM6.3 16.3l1.4 1.4-2.1 2.1-1.4-1.4z"],
@@ -1107,7 +1128,7 @@ function drawPast() {
     <summary><span><b>${new Date(r.date).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}</b>
       <small>${[courses[r.course].name, r.tees + " tees", r.others.length && "with " + r.others.map(q => esc(first(q.name))).join(", "), r.waiting && "only on this phone"].filter(Boolean).join(" · ")}</small>${unseen(r) ? `<span class="badge">${EYE_OFF}Hidden</span>` : ""}</span>
       <span><b>${t.strokes} (${toParText(t.toPar)})</b><small>${[t.holes < 18 && `${t.holes} ${t.holes === 1 ? "hole" : "holes"}`, withShots(r, r.handicap ?? before.get(r) ?? null)].filter(Boolean).join(" · ")}</small></span></summary>
-    <div class="scroll"><table>${r.others.length ? groupTable([r, ...r.others], false, half(r)) : table(cardOf(r), r.scores, false, half(r))}</table></div><div class="does"><button data-fix="${r.id}">Edit</button>${r.waiting ? "" : allHidden ? "<small>All your rounds are hidden. You can change that in My friends.</small>" : `<button data-hide="${r.id}">${r.hidden ? EYE + "Show" : EYE_OFF + "Hide"}</button>`}<button class="delete" data-remove="${r.id}">${BIN}Delete</button></div></details>`; }).join("") || "<p class=\"soft\">No rounds yet.</p>";
+    <div class="scroll"><table>${r.others.length ? groupTable([r, ...r.others], false, half(r)) : table({ ...r, handicap: r.handicap ?? before.get(r) }, false, half(r))}</table></div><div class="does"><button data-fix="${r.id}">Edit</button>${r.waiting ? "" : allHidden ? "<small>All your rounds are hidden. You can change that in My friends.</small>" : `<button data-hide="${r.id}">${r.hidden ? EYE + "Show" : EYE_OFF + "Hide"}</button>`}<button class="delete" data-remove="${r.id}">${BIN}Delete</button></div></details>`; }).join("") || "<p class=\"soft\">No rounds yet.</p>";
 }
 // 7 iron shows as 7i, 3 wood as 3w, Pitching wedge as PW. Clubs are saved under their full names.
 const short = name => name.replace(/^(\w)\w* wedge$/, "$1W").replace(/ ([whi])(ood|ybrid|ron)$/, "$1");
@@ -1166,7 +1187,7 @@ function friendRound(r, open, playing) {
   const holes = `${t.holes} ${t.holes === 1 ? "hole" : "holes"}`, where = `${courses[r.course].name} · ${r.tees} tees`;
   return `<details data-id="${r.id}"${open.has(r.id) ? " open" : ""}><summary><span><b>${r.name ? esc(r.name) : when}</b><small>${r.name && !playing ? when + " · " : ""}${where}</small></span>
     <span>${!t.holes ? "<small>Just started</small>" : playing ? `<b>${toParText(t.toPar)}</b><small>after ${holes}</small>` : `<b>${t.strokes} (${toParText(t.toPar)})</b>${t.holes < 18 ? `<small>${holes}</small>` : ""}`}</span></summary>
-    <div class="scroll"><table>${table(cardOf(r), r.scores, false, t.holes ? ["front", "back"].find(n => fitNine(n, [r.scores])) : null)}</table></div></details>`;
+    <div class="scroll"><table>${table(r, false, t.holes ? ["front", "back"].find(n => fitNine(n, [r.scores])) : null)}</table></div></details>`;
 }
 // Friend requests, and rounds friends have asked you into, at the top of Home. Asked for every 30 seconds at most, and never on the Play screen.
 let asksAt = 0;
@@ -1503,7 +1524,10 @@ $("together").onclick = $("invite").onclick = async e => {
 };
 // Putting right a past round of yours: its tees and scores.
 let fixing = null; // its id
-const roundToFix = () => fixing && online.pastRounds().find(r => r.id === fixing);
+function roundToFix() {
+  const past = online.pastRounds(), r = past.find(r => r.id === fixing);
+  return r && { ...r, handicap: r.handicap ?? handicaps(past, courses).before.get(r) };
+}
 function drawFix() {
   const r = roundToFix();
   if (!r) return $("fix").close();
@@ -1511,7 +1535,7 @@ function drawFix() {
   $("fixTitle").textContent = "Edit " + new Date(r.date).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
   $("fixSum").textContent = `${courses[r.course].name}. ${summary(total(card, r.scores))}`;
   $("fixTees").innerHTML = Object.keys(courses[r.course].cards).map(t => `<button data-tees="${t}" aria-pressed="${t === r.tees}">${t}</button>`).join("");
-  $("fixRows").innerHTML = table(card, r.scores, false, null, r.id);
+  $("fixRows").innerHTML = table(r, false, null, r.id);
 }
 async function fixRound(change) {
   $("fix").inert = true; // one change at a time

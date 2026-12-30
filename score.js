@@ -94,6 +94,8 @@ export function handicaps(rounds, courses) {
   return { index, counted, before, last: last.map((l, i) => ({ ...l, diff: best[i], counts: counts.has(i) })) };
 }
 
+// How a score is marked on the card: circles under par, squares over, two for two or more. Par has none.
+export const scoreMark = (strokes, par) => strokes === par ? "" : (strokes < par ? "circle" : "square") + (Math.abs(strokes - par) > 1 ? " two" : "");
 // What a score is called on a hole, or "" past a triple bogey.
 export const scoreName = (strokes, par) => strokes === 1 ? "Hole in one"
   : { "-3": "Albatross", "-2": "Eagle", "-1": "Birdie", 0: "Par", 1: "Bogey", 2: "Double", 3: "Triple" }[strokes - par] ?? "";
