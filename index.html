@@ -144,9 +144,9 @@ select, input { font: inherit; font-size: 16px; color: inherit; min-height: 44px
 .page .open { display: flex; align-items: center; justify-content: space-between; width: 100%; background: #fff; color: inherit; border-radius: 14px; }
 .open > * { margin: 0; }
 .open span { font-weight: 400; }
-#mateList .person { display: flex; align-items: center; gap: 8px; border-top: 1px solid var(--line); padding: 6px 0; }
-#mateList .person > :first-child { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.page #mateList .view { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; padding: 10px 0; border-top: 1px solid var(--line); border-radius: 0;
+#mates .person { display: flex; align-items: center; gap: 8px; border-top: 1px solid var(--line); padding: 6px 0; }
+#mates .person > :first-child { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.page#mates .view { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; padding: 10px 0; border-top: 1px solid var(--line); border-radius: 0;
   background: none; color: inherit; font-weight: 600; text-align: left; overflow-wrap: anywhere; }
 #friendTitle { overflow-wrap: anywhere; }
 .theirs { padding-left: 14px; }
@@ -158,7 +158,8 @@ select, input { font: inherit; font-size: 16px; color: inherit; min-height: 44px
 #askList input { width: 26px; accent-color: var(--green); }
 #mateCode { width: 8em; text-transform: uppercase; }
 #myCode { letter-spacing: 2px; }
-#hideAll, .hideThis input { width: 26px; accent-color: var(--green); }
+#findName { flex: 1; min-width: 0; }
+#hideAll, #findable, .hideThis input { width: 26px; accent-color: var(--green); }
 .hideThis[hidden] { display: none; }
 #feed h3 { margin: 12px 0 0; font-size: 14px; color: var(--soft); }
 #feed .theirs, #friend .theirs { padding: 0; }
@@ -471,12 +472,18 @@ tr.sub td { font-weight: 700; background: var(--tint); }
   <h1 id="matesTitle" tabindex="-1">My friends</h1>
   <section class="box" id="matesOut"><p>Sign in to add friends and see each other's rounds.</p><button id="matesSign" class="go">Sign in</button></section>
   <div id="matesIn" hidden>
+    <section class="box"><h2>Find a friend</h2>
+      <form id="findForm"><input id="findName" type="search" aria-label="Their name" placeholder="Their name" minlength="2" maxlength="40" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="search" required><button>Search</button></form>
+      <div id="found" role="status"></div></section>
     <section class="box"><button id="shareMe" class="go">Share my friend link</button><p class="soft">My code: <b id="myCode"></b></p>
       <form id="mateForm"><label>Their code <input id="mateCode" maxlength="8" autocomplete="off" required></label><button>Ask to be friends</button></form></section>
     <div id="mateList"></div>
     <section class="box"><h2>Who sees my rounds</h2>
       <label class="row"><span>Hide all my rounds from friends</span><input id="hideAll" type="checkbox"></label>
       <small>Friends can see your finished rounds unless you hide them. To hide just one, tick the box before you play, or open it in Past rounds after. People you played with, and the owner of the app, can still see them.</small></section>
+    <section class="box"><h2>Who can find me</h2>
+      <label class="row"><span>Let people find me by name</span><input id="findable" type="checkbox"></label>
+      <small>Anyone signed in can search for your name and ask to be friends. They only see your name. They can't see your rounds unless you say yes.</small></section>
   </div>
 </main>
 <main id="friend" class="page" hidden>
@@ -1296,6 +1303,17 @@ for (const box of document.querySelectorAll(".hideThis")) box.onchange = async e
 };
 let theirs = {}; // rounds of friends whose profile you've opened: { user id: [round, …], "loading" or "failed" }
 let viewing = null; // the id of the friend whose profile is open
+let matesFound = null; // the people your last search gave: [{ id, name }]
+const viewRow = p => `<button class="view" data-view="${p.id}"><span>${esc(p.name)}</span><span aria-hidden="true">›</span></button>`;
+const personRow = (p, buttons) => `<div class="person"><span>${esc(p.name)}</span>${buttons.map(([what, text]) => `<button data-${what}="${p.id}">${text}</button>`).join("")}</div>`;
+function drawFound() {
+  const row = p => {
+    const state = online.friends()?.list.find(f => f.id === p.id)?.state;
+    return state === "friend" ? viewRow(p) : personRow(p, state === "asks" ? [["yes", "Accept"], ["no", "Decline"]] : state === "asked" ? [["no", "Cancel request"]] : [["ask", "Add"]]);
+  };
+  $("found").innerHTML = !matesFound ? "" : !matesFound.length ? "<p class=\"soft\">No one found. Check the spelling, or ask for their friend code.</p>"
+    : matesFound.map(row).join("") + (matesFound.length >= 20 ? "<p class=\"soft\">Not there? Type more of their name.</p>" : "");
+}
 function drawMates() {
   const { user } = online, f = user && online.friends(), of = state => f?.list.filter(p => p.state === state) ?? [];
   const asks = of("asks"), friends = of("friend"), asked = of("asked"), played = f ? online.playedWith() : [];
@@ -1303,17 +1321,19 @@ function drawMates() {
   $("matesOut").hidden = !!user;
   $("matesIn").hidden = !user;
   drawFriend();
-  if (!user) { theirs = {}; return; }
+  if (!user) { theirs = {}; matesFound = null; $("findName").value = ""; drawFound(); return; }
   if (localStorage.getItem("friendCode")) { $("mateCode").value = localStorage.getItem("friendCode"); localStorage.removeItem("friendCode"); } // from a friend's link
   $("myCode").textContent = f?.code ?? "–";
   $("shareMe").disabled = $("hideAll").disabled = !f;
   $("hideAll").checked = !!f?.hide;
+  $("findable").disabled = f?.findable === undefined; // a copy saved by an older app doesn't say
+  $("findable").checked = !!f?.findable;
+  drawFound();
   const box = (title, rows) => rows.length ? `<section class="box"><h2>${title}</h2><div>${rows.join("")}</div></section>` : "";
-  const person = (p, buttons) => `<div class="person"><span>${esc(p.name)}</span>${buttons.map(([what, text]) => `<button data-${what}="${p.id}">${text}</button>`).join("")}</div>`;
-  $("mateList").innerHTML = box("Wants to be friends", asks.map(p => person(p, [["yes", "Accept"], ["no", "Decline"]])))
-    + box("Friends", friends.map(p => `<button class="view" data-view="${p.id}"><span>${esc(p.name)}</span><span aria-hidden="true">›</span></button>`))
-    + box("Waiting for them to say yes", asked.map(p => person(p, [["no", "Cancel"]])))
-    + box("People you've played with", played.map(p => person(p, [["ask", "Add"]])));
+  $("mateList").innerHTML = box("Wants to be friends", asks.map(p => personRow(p, [["yes", "Accept"], ["no", "Decline"]])))
+    + box("Friends", friends.map(viewRow))
+    + box("Waiting for them to say yes", asked.map(p => personRow(p, [["no", "Cancel"]])))
+    + box("People you've played with", played.map(p => personRow(p, [["ask", "Add"]])));
 }
 // A friend's profile. All of it comes from the rounds they let friends see.
 function drawFriend() {
@@ -1357,10 +1377,11 @@ $("endFriend").onclick = async () => {
   feedAt = 0; // who's in the feed may have changed
   drawMates();
 };
-$("mateList").onclick = async e => {
+$("found").onclick = $("mateList").onclick = async e => {
   const view = e.target.closest("[data-view]"), { yes, no, ask } = e.target.dataset;
   if (view) return openFriend(view.dataset.view);
   if (!(yes || no || ask)) return;
+  if (ask && !named()) return login("name"); // so they know who's asking
   e.target.disabled = true;
   await tryIt(() => ask ? online.askFriend({ person: ask }) : online.answerFriend(yes || no, !!yes));
   feedAt = 0; // who's in the feed may have changed
@@ -1372,6 +1393,16 @@ $("mateForm").onsubmit = async e => {
   if (await tryIt(() => online.askFriend({ code: $("mateCode").value }))) $("mateCode").value = "";
   drawMates();
 };
+$("findForm").onsubmit = async e => {
+  e.preventDefault();
+  const button = e.target.lastElementChild, looking = $("findName").value;
+  button.disabled = true;
+  await tryIt(async () => { matesFound = await online.findPeople(looking); });
+  button.disabled = false;
+  drawMates();
+};
+$("findName").oninput = () => { if (!$("findName").value) { matesFound = null; drawFound(); } };
+$("findable").onchange = async () => { await tryIt(() => online.letFind($("findable").checked)); drawMates(); };
 $("hideAll").onchange = async () => { await tryIt(() => online.hideAll($("hideAll").checked)); drawMates(); drawPast(); drawHide(); };
 $("shareMe").onclick = () => share("Be my friend on Between Clubs.", "?friend=" + online.friends().code);
 $("matesSign").onclick = () => signIn();

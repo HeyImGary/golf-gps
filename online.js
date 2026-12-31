@@ -12,7 +12,7 @@ const write = (name, value) => localStorage.setItem(name, JSON.stringify(value))
 //   clubs   a copy of your clubs online: { "club name": carry in yards }
 //   notes   a copy of what else you've told the app: { "handicap": 14.2, "home": "outlane", "miss 7 iron": "right", "shots 7 iron": [158, 163] }
 //   clubEdits, noteEdits  changes to those waiting to be sent, null for one taken out
-//   friends a copy of your friend code, friends, asks and rounds you're asked into: { code, hide, list: [{ id, name, state }], invites: [{ game, code, course, name }] }
+//   friends a copy of your friend code, friends, asks and rounds you're asked into: { code, hide, findable, list: [{ id, name, state }], invites: [{ game, code, course, name }] }
 //   me      your user id, so a shared round still shows when there's no signal to check your login
 export let user = null, ready = false;
 let changed = () => {}, handicap = () => null, channel, watching;
@@ -148,6 +148,8 @@ export async function askFriend(who) { check(await client.rpc("ask_friend", who)
 export async function answerFriend(person, yes) { check(await client.rpc("answer_friend", { person, yes })); await getFriends(); }
 export async function inviteFriends(people) { check(await client.rpc("invite_friends", { game: live().mine.game_id, people })); }
 export async function declineInvite(game) { check(await client.rpc("decline_invite", { game })); await getFriends(); }
+export const findPeople = async looking => check(await client.rpc("find_people", { looking })); // [{ id, name }]
+export async function letFind(findable) { check(await client.rpc("let_find", { findable })); await getFriends(); }
 export async function hideAll(hide) { check(await client.rpc("hide_rounds", { hide })); await getFriends(); }
 export async function hideRound(id, hidden) {
   check(await client.from("rounds").update({ hidden }).eq("id", id));
