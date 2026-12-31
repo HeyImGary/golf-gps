@@ -24,30 +24,36 @@ button { font-weight: 600; cursor: pointer; }
 #tiles dt, small, .soft { color: var(--soft); font-size: 14px; }
 #tiles dd { margin: 0; font-size: 32px; font-weight: 700; line-height: 1.2; }
 @media (max-width: 600px) { #tiles { gap: 8px; } #tiles div { padding: 10px; } #tiles dt { font-size: 13px; } #tiles dd { font-size: 24px; } }
-#scores { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; align-items: start; }
-#scores summary { min-height: 44px; padding-top: 12px; margin-bottom: -10px; color: var(--green); font-weight: 600; cursor: pointer; }
-@media (max-width: 800px) { #scores { grid-template-columns: 1fr; } }
-#scores article { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 14px; }
-#scores h3, #scores p { margin: 0; font-size: 16px; }
-#scores strong { font-size: 32px; line-height: 1.3; margin-right: 8px; }
-#scores ol { list-style: none; display: grid; grid-template-columns: repeat(9, 1fr); gap: 6px 0; margin: 10px 0 0; padding: 0; text-align: center; font-weight: 600; }
-#scores li small { display: block; font-size: 12px; font-weight: 400; }
-#more { margin-top: 12px; }
+#checks { list-style: none; margin: 0; padding: 0; }
+#checks li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 12px; padding: 10px 14px; border-top: 1px solid var(--line); }
+#checks li:first-child { border: 0; }
+#checks b::before { display: inline-block; width: 1.4em; font-weight: 700; }
+#checks .good b::before { content: "✓"; color: #0a7d3c; }
+#checks .bad b::before { content: "✕"; color: #c22f2f; }
+#checks .bad span { color: #a32020; font-weight: 600; }
+#say { font-size: 19px; font-weight: 600; margin: 8px 0 14px; }
+#chart { padding: 14px 14px 10px; }
+#days { display: flex; height: 120px; border-bottom: 1px solid #8a9b94; }
+#days button { flex: 1; min-width: 0; min-height: 0; height: 100%; padding: 0 1px; border: 0; border-radius: 0; background: none; display: flex; align-items: flex-end; justify-content: center; }
+#days button:hover, #days .on { background: var(--tint); }
+#days i { width: 100%; max-width: 18px; border-radius: 4px 4px 0 0; background: var(--green); }
+#ends { display: flex; justify-content: space-between; margin: 4px 0 0; }
+#daySay { margin: 0 0 10px; }
 .box { overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; }
 th, td { text-align: left; padding: 10px 14px; border-top: 1px solid var(--line); }
 thead th { border: 0; font-size: 14px; color: var(--soft); font-weight: 600; white-space: nowrap; }
 tbody th { font-weight: 600; }
-.bar { display: flex; align-items: center; gap: 8px; min-width: 120px; }
-.bar i { height: 12px; border-radius: 0 4px 4px 0; background: var(--green); }
+td { white-space: nowrap; }
 #filters { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; margin-bottom: 10px; }
 #filters label { display: grid; font-size: 14px; color: var(--soft); }
 #filters label:last-child { flex: 1; min-width: 180px; }
-#list { list-style: none; margin: 0; padding: 0; }
-#list li { padding: 12px 14px; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
-#list li:first-child { border: 0; }
-#list p { margin: 4px 0; }
-.tag { background: var(--tint); border-radius: 6px; padding: 2px 8px; font-size: 14px; font-weight: 600; margin-right: 6px; }
+#issues, #list { list-style: none; margin: 0; padding: 0; }
+#issues li, #list li { padding: 12px 14px; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+#issues li:first-child, #list li:first-child { border: 0; }
+#issues p, #list p { margin: 4px 0; }
+details > summary { min-height: 44px; padding: 10px 0; color: var(--green); font-weight: 600; cursor: pointer; }
+.tag { display: inline-block; background: var(--tint); border-radius: 6px; padding: 2px 8px; font-size: 14px; font-weight: 600; margin-right: 6px; }
 </style>
 </head>
 <body>
@@ -56,54 +62,84 @@ tbody th { font-weight: 600; }
   <p id="msg" role="status">Loading…</p>
   <button id="google" hidden>Sign in with Google</button>
   <div id="all" hidden>
+    <p id="say"></p>
+    <ul id="checks" class="box"></ul>
+    <h2>At a glance</h2>
     <dl id="tiles"></dl>
-    <h2>Scores</h2>
-    <div id="scores"></div>
-    <button id="more">Show all rounds</button>
-    <h2>Players</h2>
-    <div class="box"><table><thead><tr><th>Name<th>Last seen<th>Joined<th>Rounds<th>Home course</thead><tbody id="users"></tbody></table></div>
-    <h2>Courses</h2>
-    <div class="box"><table><thead><tr><th>Course<th>Rounds<th>Players<th>Last played</thead><tbody id="courses"></tbody></table></div>
-    <p class="soft">Only finished rounds count. When friends play together, each player's card counts as one round.</p>
-    <h2>Logs</h2>
+    <h2>Live problems, last 30 days</h2>
+    <div id="chart" class="box"><p id="daySay" class="soft" role="status"></p><div id="days"></div><p id="ends" class="soft"></p></div>
+    <h2>Issues</h2>
     <div id="filters">
       <label>From <select id="env"><option value="prod">Prod (live site)<option value="dev">Dev (local copy)<option value="">Both</select></label>
       <label>Type <select id="kind"><option value="">All types</select></label>
-      <label>Search <input id="find" type="search" placeholder="Words in the log"></label>
+      <label>Search <input id="find" type="search" placeholder="Words in the issue"></label>
     </div>
-    <p id="count" class="soft" role="status"></p>
-    <ul id="list" class="box"></ul>
+    <p id="issueCount" class="soft" role="status"></p>
+    <ul id="issues" class="box"></ul>
+    <details><summary>Every log, one by one</summary>
+      <p id="count" class="soft"></p>
+      <ul id="list" class="box"></ul></details>
+    <h2>Data</h2>
+    <div class="box"><table><thead><tr><th>Stored<th>How many<th>Space</thead><tbody id="stored"></tbody></table></div>
+    <p class="soft">Logs are deleted after 30 days. The rest of the space is the database's own workings.</p>
   </div>
 </main>
 <script src="supabase.js"></script>
 <script type="module">
 // Only for the owner: the database's dashboard() refuses anyone else. It shares its sign-in with the app, so signing in to one signs you in to both.
 import { SERVER, KEY, log } from "./log.js";
-import { COURSES } from "./courses.js";
-import { total, toParText } from "./score.js";
 const $ = id => document.getElementById(id);
 // Names and logs are typed by other people, so they must never be treated as part of the page.
 const esc = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt()};`);
-const day = t => t ? new Date(t).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "–";
+const day = t => new Date(t).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 const time = t => new Date(t).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
-const courseName = id => id ? COURSES[id]?.name ?? id : "–";
+const many = (n, one, more = one + "s") => `${n} ${n === 1 ? one : more}`;
+const size = b => b < 1e6 ? Math.max(1, Math.round(b / 1024)) + " KB" : Math.round(b / 1024 / 1024) + " MB";
+const SPACE = 500 * 1024 * 1024; // what Supabase's free plan allows
 const client = window.supabase.createClient(SERVER, KEY, { auth: { flowType: "pkce" } });
-let logs = [], rounds = [], cards;
+let logs = [], issues = [], days = [], published = null;
 
-// Every hole's score, leaving out a nine nobody played.
-const holes = scores => [1, 10].filter(from => Object.keys(scores).some(n => n >= from && n < from + 9))
-  .map(from => `<ol>${Array.from({ length: 9 }, (_, i) => `<li><small>${from + i}</small>${esc(scores[from + i] ?? "–")}</li>`).join("")}</ol>`).join("");
-function drawScores(most) {
-  $("scores").innerHTML = rounds.slice(0, most).map(r => `<article><h3>${esc(r.name)}</h3><p>${r.strokes ? `<strong>${r.strokes}</strong>${toParText(r.toPar)}` : "No scores"}</p>
-    <p class="soft">${esc(courseName(r.course))}, ${esc(r.tees)} tees<br>${day(r.played_at)} · ${r.holes} holes</p>${r.holes ? `<details><summary>Scorecard</summary>${holes(r.scores)}</details>` : ""}</article>`).join("") || '<p class="soft">No finished rounds yet.</p>';
-  $("more").hidden = rounds.length <= most;
+// Whether each part answers just now, as seen from here: [name, working, what to say]
+async function site() {
+  try {
+    const r = await fetch("./index.html", { method: "HEAD", cache: "no-cache" });
+    if (!r.ok) throw Error(r.status);
+    published = Date.parse(r.headers.get("last-modified")) || null;
+    return ["App", true, published ? `Last updated ${time(published)}` : "Loading"];
+  } catch { published = null; return ["App", false, "Not loading"]; }
 }
+async function weather() {
+  try {
+    const r = await fetch("https://api.open-meteo.com/v1/forecast?latitude=53.7&longitude=-1.9&hourly=temperature_2m&forecast_days=1", { signal: AbortSignal.timeout(8000) });
+    if (!r.ok) throw Error(r.status);
+    return ["Weather forecast", true, "Answering"];
+  } catch { return ["Weather forecast", false, "Not answering"]; }
+}
+const cleanup = c => ["Nightly clean-up of old logs", !!c?.ok && Date.now() - Date.parse(c.at) < 26 * 36e5, c ? `${c.ok ? "Last ran" : "Failed"} ${time(c.at)}` : "Hasn't run yet"];
 
+function drawDays(picked) {
+  const most = Math.max(4, ...days.map(d => d.problems)), sum = days.reduce((n, d) => n + d.problems, 0), d = days[picked];
+  const words = d => `${day(d.day)}: ${d.problems ? `${many(d.problems, "problem")} on ${many(d.phones, "phone")}` : "no problems"}`;
+  $("daySay").textContent = d ? words(d) : sum ? `${many(sum, "problem")} in all. Tap a day for its number.` : "No problems at all.";
+  if (!d) $("days").innerHTML = days.map((d, i) => `<button data-day="${i}" aria-label="${words(d)}">${d.problems ? `<i style="height:${100 * d.problems / most}%"></i>` : ""}</button>`).join("");
+  for (const b of $("days").children) b.classList.toggle("on", +b.dataset.day === picked);
+  $("ends").innerHTML = `<span>${day(days[0].day)}</span><span>Today</span>`;
+}
+function drawIssues() {
+  const env = $("env").value, kind = $("kind").value, words = $("find").value.trim().toLowerCase();
+  const shown = issues.filter(i => (!env || i.env === env) && (!kind || i.kind === kind) && i.message.toLowerCase().includes(words));
+  $("issueCount").textContent = shown.length ? `${many(shown.length, "issue")}, latest first. The same problem is only listed once.` : "No issues match. That's good news if you're looking at Prod.";
+  $("issues").hidden = !shown.length;
+  // GitHub dates every file in a release within seconds of each other
+  const still = i => i.env !== "prod" || !published ? "" : Date.parse(i.version) > published - 20e3 ? '<span class="tag">Seen since the last update</span>' : '<span class="tag">Not seen since the last update</span>';
+  $("issues").innerHTML = shown.map(i => `<li><span class="tag">${esc(i.env)}</span><span class="tag">${esc(i.kind)}</span>${still(i)}
+    <p>${esc(i.message)}</p><small>${many(i.times, "time")} on ${many(i.phones, "phone")} · ${i.times > 1 ? `First ${time(i.first)} · Last ${time(i.last)}` : time(i.last)}</small></li>`).join("");
+}
 function drawLogs() {
   const env = $("env").value, kind = $("kind").value, words = $("find").value.trim().toLowerCase();
   const shown = logs.filter(l => (!env || l.env === env) && (!kind || l.kind === kind)
     && `${l.message} ${l.browser} ${l.phone}`.toLowerCase().includes(words));
-  $("count").textContent = shown.length ? `${shown.length} shown, newest first` : "No logs match. That's good news if you're looking at Prod.";
+  $("count").textContent = shown.length ? `${shown.length} shown, newest first` : "No logs match.";
   $("list").hidden = !shown.length;
   $("list").innerHTML = shown.map(l => `<li><span class="tag">${esc(l.env)}</span><span class="tag">${esc(l.kind)}</span><small>${time(l.at)}</small>
     <p>${esc(l.message)}</p><small>Phone ${esc(l.phone.slice(0, 8))} · App published ${time(l.version)}<br>${esc(l.browser)}</small></li>`).join("");
@@ -114,37 +150,36 @@ async function load() {
   const { data: { session } } = await client.auth.getSession();
   $("google").hidden = !!session;
   if (!session) { $("all").hidden = true; $("msg").textContent = "Sign in to see the dashboard."; return; }
-  const { data, error } = await client.rpc("dashboard");
+  const asked = performance.now();
+  const answer = client.rpc("dashboard").then(r => ({ ...r, took: Math.round(performance.now() - asked) }));
+  const [{ data, error, took }, ...others] = await Promise.all([answer, site(), weather()]);
   if (error) {
     if (error.code !== "P0001") log("action", error);
     $("msg").textContent = error.code === "P0001" ? error.message + ". To use another account, sign out on the app's Profile tab first." : "Couldn't load. Check your signal and press Refresh.";
     return;
   }
-  try {
-    cards ??= Object.fromEntries(await Promise.all(Object.entries(COURSES).map(async ([id, c]) => [id, await (await fetch(c.files[1])).json()])));
-  } catch (e) { log("action", e); $("msg").textContent = "Couldn't load. Check your signal and press Refresh."; return; }
-  const { users, courses, problems } = data, week = Date.now() - 7 * 864e5;
-  logs = data.logs;
-  rounds = data.rounds.map(r => ({ ...r, ...total(cards[r.course][r.tees], r.scores) }));
-  const full = rounds.filter(r => r.holes === 18).map(r => r.toPar); // against par, as the courses differ
-  const finished = Object.values(courses).reduce((sum, c) => sum + c.rounds, 0);
-  drawScores(6);
-  $("tiles").innerHTML = [["Players", users.length], ["Seen in the last 7 days", users.filter(u => Date.parse(u.seen) > week).length],
-    ["Rounds finished", finished],
-    ["Best 18 holes, to par", full.length ? toParText(Math.min(...full)) : "–"], ["Average 18 holes, to par", full.length ? toParText(Math.round(full.reduce((a, b) => a + b) / full.length)) : "–"],
-    ["Live problems, last 7 days", problems]].map(([name, n]) => `<div><dt>${name}</dt><dd>${n}</dd></div>`).join("");
-  $("users").innerHTML = users.map(u => `<tr><th scope="row">${esc(u.name)}<td>${day(u.seen)}<td>${day(u.joined)}<td>${u.rounds}<td>${esc(courseName(u.home))}`).join("");
-  const rows = Object.keys({ ...COURSES, ...courses }).map(id => ({ id, rounds: 0, players: 0, ...courses[id] })).sort((a, b) => b.rounds - a.rounds);
-  $("courses").innerHTML = rows.map(c => `<tr><th scope="row">${esc(courseName(c.id))}<td><span class="bar">${c.rounds ? `<i style="width:${80 * c.rounds / rows[0].rounds}px"></i>` : ""}${c.rounds}</span><td>${c.players}<td>${day(c.last)}`).join("");
+  const { accounts, week, space, stored } = data;
+  ({ logs, issues, days } = data);
+  const checks = [others[0], ["Database", true, `Answered in ${took < 1000 ? took + " ms" : (took / 1000).toFixed(1) + " seconds"}`], others[1], cleanup(data.cleanup)], down = checks.filter(c => !c[1]);
+  $("say").textContent = (down.length ? `${many(down.length, "thing needs", "things need")} a look.` : "Everything's working.")
+    + (week.problems ? ` ${many(week.problems, "live problem")} in the last 7 days, on ${many(week.phones, "phone")}.` : " No live problems in the last 7 days.");
+  $("checks").innerHTML = checks.map(([name, ok, text]) => `<li class="${ok ? "good" : "bad"}"><b>${name}</b><span>${text}</span></li>`).join("");
+  $("tiles").innerHTML = [["Accounts", accounts.total], ["Active in the last 7 days", accounts.active], ["New in the last 30 days", accounts.new],
+    ["Live problems, last 7 days", week.problems], ["Phones with a problem, last 7 days", week.phones],
+    [`Space used, of ${size(SPACE)}`, size(space)]].map(([name, n]) => `<div><dt>${name}</dt><dd>${n}</dd></div>`).join("");
+  $("stored").innerHTML = stored.map(s => `<tr><th scope="row">${esc(s.name)}<td>${s.rows}<td>${size(s.size)}`).join("");
+  drawDays();
   const kind = $("kind").value;
-  $("kind").innerHTML = '<option value="">All types' + [...new Set([...logs.map(l => l.kind), kind])].filter(Boolean).sort().map(k => `<option>${esc(k)}`).join("");
+  $("kind").innerHTML = '<option value="">All types' + [...new Set([...logs.map(l => l.kind), ...issues.map(i => i.kind), kind])].filter(Boolean).sort().map(k => `<option>${esc(k)}`).join("");
   $("kind").value = kind;
+  drawIssues();
   drawLogs();
   $("msg").hidden = true;
   $("all").hidden = false;
 }
-$("env").onchange = $("kind").onchange = $("find").oninput = drawLogs;
-$("more").onclick = () => drawScores(rounds.length);
+$("env").onchange = $("kind").onchange = $("find").oninput = () => { drawIssues(); drawLogs(); };
+$("days").onclick = $("days").onmouseover = e => { const b = e.target.closest("[data-day]"); if (b) drawDays(+b.dataset.day); };
+$("days").addEventListener("focusin", $("days").onclick);
 $("again").onclick = load;
 $("google").onclick = async () => {
   const { error } = await client.auth.signInWithOAuth({ provider: "google", options: { redirectTo: location.origin + location.pathname } });

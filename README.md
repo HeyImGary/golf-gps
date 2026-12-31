@@ -6,7 +6,7 @@ A free golf GPS and scorecard web app for Halifax West End, Outlane, Willow Vall
 - `python build_heights.py west-end` (or another id) refreshes its heights
 - `courses.js` lists the courses, their files and their ratings
 - `log.js` sends problems to the `logs` table in Supabase, marked `prod` for the live site and `dev` for anywhere else. They are deleted after 30 days. To read them: `select * from logs where env = 'prod' order by at desc`
-- `dashboard.html` shows players, courses and logs, only to people listed in `private.admins` in Supabase
+- `dashboard.html` shows whether the app is working, its problems and how much is stored, only to people listed in `private.admins` in Supabase
 - `node test.mjs` runs the checks
 
 ## Data
